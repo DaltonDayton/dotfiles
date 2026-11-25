@@ -7,7 +7,12 @@
 [core]
 	editor = nvim
 	autocrlf = false
-	pager = bat
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	line-numbers = true
+	navigate = true
 [rebase]
 	autoStash = true
 [merge]

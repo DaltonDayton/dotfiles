@@ -14,7 +14,7 @@ One line per feature, from its `about`. Keys and settings each one layers over
 stock, where that matters for a review:
 
 - **bar-tweaks**: clock format `ddd d MMM HH:mm`, battery percentage.
-- **basics**: git `[include]`, bash aliases, starship SSH hostname, Claude as agent, screensaver off, shell font size, omarchy-review hook, playerctl.
+- **basics**: git `[include]` (delta as pager, with line numbers and n/N navigation), bash aliases, starship SSH hostname, Claude as agent, screensaver off, shell font size, omarchy-review hook, playerctl, git-delta.
 - **battlenet-tsm**: TSM in its own Wine prefix with Battle.net, floating right; WoW on the games workspace.
 - **claude**: global CLAUDE.md, rules, stack notes.
 - **cursor-bibata**: Bibata-Modern-Ice cursor (env in `hypr.lua`).
