@@ -79,6 +79,7 @@ System (`/etc`, services):
 - `/etc/systemd/system/nordlynx-dnssec.service`: `resolvectl dnssec nordlynx no` when the NordVPN link appears.
 - `/etc/cups/printers.conf`: Brother HL-L3220CDW default printer. The orphaned `cups-browsed` drop-in was removed 2026-11-19.
 - `/etc/udev/rules.d` ASMedia rule (desktop-extras installs it).
+- LUKS header backup for the system disk (taken 2026-11-25): on the NAS, in the admin user's home under `keys/`, outside every share. Nothing on this machine holds a copy. Retake it after changing a passphrase or key slot.
 
 Packages outside any feature: CurseForge, discover-overlay-git, gameconqueror/scanmem, vulkan-tools, uv (standalone), bob, git-lfs, android-tools (+ udev, adbusers), freerdp, yazi, openbsd-netcat, graphify; stock `linux` kernel kept beside linux-omarchy on purpose (decided 2026-11-19): a boot fallback and a way to rule the Omarchy kernel in or out of the hard-reset investigation. Switch with `omarchy kernel set`. Cost: NVIDIA dkms and initramfs build twice per kernel update.
 
