@@ -29,7 +29,6 @@ stock, where that matters for a review:
 - **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).
 - **nvim**: personal Neovim config, Omarchy's LazyVim moved aside.
 - **openrgb**: replays the "default" profile at login.
-- **overlayed**: Discord voice overlay, floating top-right.
 - **special-workspaces**: binds SUPER+ALT+O (Obsidian), SUPER+ALT+B (Playwright), SUPER+SHIFT+ALT+O.
 - **ssh-pve**: SSH host entry for pve over Tailscale.
 - **unity**: Unity Editor opaque, Neovim as script editor.
