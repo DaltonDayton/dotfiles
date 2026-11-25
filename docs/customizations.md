@@ -19,11 +19,12 @@ stock, where that matters for a review:
 - **claude**: global CLAUDE.md, rules, stack notes.
 - **cursor-bibata**: Bibata-Modern-Ice cursor (env in `hypr.lua`).
 - **desktop-extras**: nfs-utils for `/mnt/stash`, ASMedia USB4 udev fix.
+- **firefox-session**: menu Reboot, Shutdown and Logout run `firefox-session exit`, which records where the Firefox windows and the herdr terminal sit, quits Firefox as one process (stock closes windows one by one, and Firefox then restores only the last), then hands over to `omarchy system`. Login runs `firefox-session restore`: opens Firefox and herdr and puts each window back on its workspace, in order and at its width, matched by title. An hourly user timer keeps 3 days of session-file copies in `~/.local/state/firefox-session/backups`.
 - **dev-envs**: Go, .NET, Python (+uv), Node via `omarchy install dev-env`.
 - **font**: CaskaydiaMono Nerd Font (as `omarchy font set` does).
 - **ghostty**: default terminal, font-size 10 and opacity 0.9 layered over Omarchy's config.
 - **hypr-tweaks**: binds SUPER+CTRL+ALT+arrows (move), SUPER+CTRL+arrows (resize 25px, repeating; Left/Right override stock group focus), SUPER+U (focus other monitor), F9 hold (dictation). Pins `dwindle.force_split 0`, `input.touchpad.natural_scroll true`, `misc.focus_on_activate false`, `cursor.warp_on_change_workspace 0`. Rules: Steam tiled, Firefox opaque on YouTube. Handlers: recentre off-screen floats, pull floats home after monitor reconnect.
-- **local-wallpapers**: wallpapers that live on this device only (`~/.config/omarchy/backgrounds/.local`, 65 files tagged per theme in a manifest) behind two Appearance rows, Local Backgrounds and All Local Backgrounds, via `omarchy-bg-local` and the feature's menu extension. Replaced the theme-tweaks toolkit on 2026-11-19.
+- **local-wallpapers**: wallpapers that live on this device only (`~/.config/omarchy/backgrounds/.local`, 65 files tagged per theme in a manifest) behind two Appearance rows, Local Backgrounds and All Local Backgrounds, via `omarchy-bg-local` and two rows `setup` writes into the shared menu extension file (`menu_set`). Replaced the theme-tweaks toolkit on 2026-11-19.
 - **idle-inhibit-audio**: no idle lock while audio plays.
 - **monitors-desktop**: stacked 3440x1440 ultrawides, scale 1 (snapshot of `monitors.lua`).
 - **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).

@@ -101,6 +101,29 @@ bar_set() { # <id> <key> <value> [--json]: only when it differs
   say "run: omarchy bar set $*"; omarchy bar set "$@" >/dev/null
 }
 
+# Menu rows live in one user file that the shell merges over Omarchy's menu,
+# field by field, so a row here can add an entry or override part of a stock
+# one. Several features share the file, so it is edited per id instead of
+# linked. jq writes it back as plain JSON, which is still valid JSONC.
+MENU_JSON=$HOME/.config/omarchy/extensions/omarchy-menu.jsonc
+menu_set() { # <id> <json>: only when it differs
+  local want tmp; want=$(jq -c . <<<"$2")
+  [[ ! -L $MENU_JSON && $(jq -c --arg id "$1" '.[$id] // null' "$MENU_JSON" 2>/dev/null) == "$want" ]] && return 0
+  [[ -L $MENU_JSON ]] && rm -- "$MENU_JSON"       # a link from before the file was shared
+  [[ -f $MENU_JSON ]] || { mkdir -p "$(dirname "$MENU_JSON")"; echo '{}' > "$MENU_JSON"; }
+  tmp=$(mktemp)
+  jq --arg id "$1" --argjson v "$want" '.[$id] = $v' "$MENU_JSON" > "$tmp" || die "$MENU_JSON is not plain JSON"
+  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
+  say "menu: set $1"
+}
+menu_drop() { # <id>
+  [[ -f $MENU_JSON && ! -L $MENU_JSON ]] && jq -e --arg id "$1" 'has($id)' "$MENU_JSON" >/dev/null 2>&1 || return 0
+  local tmp; tmp=$(mktemp)
+  jq --arg id "$1" 'del(.[$id])' "$MENU_JSON" > "$tmp"
+  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
+  say "menu: dropped $1"
+}
+
 # --------------------------------------------------------------- arguments
 # Precedence for the profile: --profile flag, then the remembered choice, then
 # an interactive picker. The choice is written to state so later runs need

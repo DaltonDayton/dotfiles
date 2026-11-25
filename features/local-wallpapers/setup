@@ -2,3 +2,6 @@
 # work on a new machine; files and the manifest are copied in by hand.
 local=~/.config/omarchy/backgrounds/.local
 [[ -d $local ]] || { run mkdir -p "$local"; printf '# filename: theme [theme ...]  (no themes = reachable only via All Local Backgrounds)\n' > "$local/manifest"; }
+
+menu_set appearance.background-local '{"icon":"","label":"Local Backgrounds","aliases":["local"],"description":"This device'\''s wallpapers tagged for the current theme","action":"$HOME/.local/bin/omarchy-bg-local"}'
+menu_set appearance.background-local-all '{"icon":"","label":"All Local Backgrounds","description":"Every wallpaper kept on this device","action":"$HOME/.local/bin/omarchy-bg-local --all"}'

@@ -1,0 +1,9 @@
+# Stock rows keep their icon and label; only the action changes, so Firefox is
+# quit as a whole before Omarchy closes windows one by one.
+for action in reboot shutdown logout; do
+  menu_set "system.$action" "{\"action\":\"\$HOME/.local/bin/firefox-session exit $action\"}"
+done
+
+timer=firefox-session-backup.timer
+(( CHANGED )) && run systemctl --user daemon-reload
+systemctl --user -q is-enabled "$timer" 2>/dev/null || run systemctl --user enable --now "$timer"

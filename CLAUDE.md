@@ -47,7 +47,7 @@ differs from stock and I know why".
   "unmapped". Before committing, open a file and run `:Cheatsheet check`, or
   headless: `nvim --headless <some file> +'Cheatsheet check' +qa`.
 - `setup`/`off` are sourced by install.sh. Use its helpers (`run`, `say`,
-  `ensure_line`, `remove_line`, `ensure_block`, `remove_block`, `bar_set`)
+  `ensure_line`, `remove_line`, `ensure_block`, `remove_block`, `bar_set`, `menu_set`, `menu_drop`)
   and guard every action so a rerun
   does nothing. `$FEATURE` is the feature dir, and `$CHANGED` is 1 when its links
   just changed.

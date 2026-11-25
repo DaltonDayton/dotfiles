@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep a dated copy of the Firefox session file
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/firefox-session backup

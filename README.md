@@ -36,7 +36,7 @@ It leaves empty directories and `.drift` files behind.
 | `files/…` | mirrors `~`, and each file is symlinked there. Any real file in the way is moved to `.bak.<epoch>` |
 | `linkdirs` | paths under `files/` to link as one directory (e.g. nvim, which lazy.nvim writes into) |
 | `packages`, `aur` | installed with `omarchy pkg add` / `omarchy pkg aur add` |
-| `setup`, `off` | bash sourced by install.sh with helpers (`run`, `ensure_line`, `bar_set`, …); must be safe to rerun |
+| `setup`, `off` | bash sourced by install.sh with helpers (`run`, `ensure_line`, `bar_set`, `menu_set`, …); must be safe to rerun |
 | `upstream` | snapshots of Omarchy files: `<path under files/>` TAB `<path under /usr/share/omarchy/>`, one per line, for `omarchy-diff` |
 
 Omarchy's `bindings.lua`, `input.lua`, `looknfeel.lua`, `autostart.lua`,
