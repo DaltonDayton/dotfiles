@@ -4,7 +4,8 @@
 #   firefox-session restore                         open Firefox and herdr, then place them from the snapshot
 #   firefox-session place                           re-apply the snapshot to the windows open now
 #   firefox-session snapshot                        record where the Firefox windows and the herdr terminal sit
-#   firefox-session plan <snapshot> <clients> [terminal-address]   placements as JSON (no side effects)
+#   firefox-session plan <snapshot> <clients> [terminal-address] [tabs]   placements as JSON (no side effects)
+#   firefox-session tabs [session-file]             each window's active tab title and tab URLs, as JSON
 #   firefox-session backup                          keep a dated copy of the session file
 set -euo pipefail
 
@@ -18,9 +19,65 @@ die() { echo "firefox-session: $*" >&2; exit 1; }
 clients() { hyprctl clients -j; }
 dispatch() { hyprctl dispatch "$1" >/dev/null; }
 
-# Titles are the only identity a Firefox window has. Strip what changes while
-# the page stays the same: the unread counter and the browser suffix.
-JQ_NORM='def norm: sub("^\\(\\d+\\+?\\) "; "") | sub(" [—-] Mozilla Firefox( Private Browsing)?$"; "");'
+# A title is all Hyprland knows of a Firefox window, and it is only the active
+# tab. Strip what changes while the page stays the same: the unread counter and
+# the browser suffix. A title held by two windows identifies neither.
+JQ_DEFS='def norm: sub("^\\(\\d+\\+?\\) "; "") | sub(" [—-] Mozilla Firefox( Private Browsing)?$"; "");
+  def unique_by_title: group_by(.title) | map(select(length == 1) | .[0]);'
+
+# recovery.jsonlz4 while Firefox runs, sessionstore.jsonlz4 once it has quit.
+# find exits non-zero for the profile root this install doesn't use.
+session_file() {
+  { find "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox" -maxdepth 3 \
+    \( -name recovery.jsonlz4 -o -name sessionstore.jsonlz4 \) -printf '%T@\t%p\n' 2>/dev/null || true; } | sort -rn | head -1 | cut -f2
+}
+
+# What a window is, beyond its active tab: the session file lists every tab.
+# URLs lose their query and fragment so a tab on another view of the same page
+# still counts as that tab.
+tabs() { # [session file]
+  local src=${1:-$(session_file)}
+  [[ -n $src ]] || die "no Firefox session file found"
+  python3 - "$src" <<'PY'
+import json, sys
+from urllib.parse import urlsplit
+
+def lz4_block(src):
+    out, i = bytearray(), 0
+    while i < len(src):
+        token = src[i]; i += 1
+        n = token >> 4
+        if n == 15:
+            while True:
+                n += src[i]; i += 1
+                if src[i - 1] != 255: break
+        out += src[i:i + n]; i += n
+        if i >= len(src): break
+        offset = src[i] | src[i + 1] << 8; i += 2
+        n = token & 15
+        if n == 15:
+            while True:
+                n += src[i]; i += 1
+                if src[i - 1] != 255: break
+        # A match may overlap its own output, so copy it a byte at a time.
+        for _ in range(n + 4): out.append(out[-offset])
+    return bytes(out)
+
+def entry(tab):
+    entries = tab.get("entries") or [{}]
+    return entries[max(1, min(tab.get("index", 1), len(entries))) - 1]
+
+data = open(sys.argv[1], "rb").read()
+if data[:8] != b"mozLz40\0": sys.exit(f"firefox-session: {sys.argv[1]} is not a Firefox session file")
+windows = []
+for window in json.loads(lz4_block(data[12:])).get("windows", []):
+    tabs = window.get("tabs") or [{}]
+    active = tabs[max(1, min(window.get("selected", 1), len(tabs))) - 1]
+    urls = {urlsplit(entry(t)["url"])._replace(query="", fragment="").geturl() for t in tabs if entry(t).get("url")}
+    windows.append({"title": entry(active).get("title", ""), "urls": sorted(urls)})
+json.dump(windows, sys.stdout)
+PY
+}
 
 # Ghostty runs every window in one process, so the terminal can only be told
 # apart when the process holding the herdr client has a single window.
@@ -37,31 +94,53 @@ terminal_address() { # <clients json>
   done
 }
 
-snapshot() {
-  local all term prior='null'
-  all=$(clients)
+snapshot() { # [clients json]
+  local all term session prior='null'
+  all=${1:-$(clients)}
   term=$(terminal_address "$all")
+  # Without the session file the snapshot still holds titles to match on.
+  session=$(tabs) || session='[]'
   [[ -r $SNAPSHOT ]] && prior=$(jq -c '.terminal // null' "$SNAPSHOT")
   mkdir -p "$STATE"
   # An ambiguous terminal keeps its last known spot instead of losing it.
-  jq --arg term "$term" --argjson prior "$prior" "$JQ_NORM"'
+  jq --arg term "$term" --argjson prior "$prior" --argjson session "$session" "$JQ_DEFS"'
     def spot: {workspace: .workspace.name, x: .at[0], width: .size[0]};
-    {
-      firefox: [.[] | select(.class == "firefox") | {title: (.title | norm)} + spot],
+    ($session | map(.title |= norm) | unique_by_title) as $session
+    | (map(select(.class == "firefox") | {title: (.title | norm)}) | unique_by_title | map(.title)) as $own
+    | {
+      firefox: [.[] | select(.class == "firefox") | (.title | norm) as $t
+        | {title: $t, urls: (first($session[] | select(.title == $t and ($own | index($t))) | .urls) // [])} + spot],
       terminal: (first(.[] | select(.address == $term) | {class} + spot) // $prior)
     }' <<<"$all" > "$SNAPSHOT.tmp"
   mv "$SNAPSHOT.tmp" "$SNAPSHOT"
 }
 
-# Only a title that is unique on both sides is a match: a wrong guess would
-# move the wrong window, an unmatched one just stays where it opened.
-plan() { # <snapshot> <clients> [terminal-address]
+# A window goes to the saved spot it shares the most tabs with. Anything
+# ambiguous (a tie, a title on two windows) stays where it opened: a wrong
+# guess would move the wrong window. Snapshots from before tabs were recorded
+# match on title alone.
+plan() { # <snapshot> <clients> [terminal-address] [tabs]
   [[ -r $1 ]] || { echo '[]'; return; }
-  jq -n --slurpfile snap "$1" --slurpfile cl "$2" --arg term "${3:-}" "$JQ_NORM"'
-    def unique_by_title: group_by(.title) | map(select(length == 1) | .[0]);
-    ($snap[0].firefox // [] | unique_by_title) as $saved
-    | ($cl[0] | map(select(.class == "firefox") | {address, title: (.title | norm)}) | unique_by_title) as $open
-    | [ $saved[] as $s | $open[] | select(.title == $s.title) | {address} + ($s | {workspace, x, width}) ]
+  jq -n --slurpfile snap "$1" --slurpfile cl "$2" --arg term "${3:-}" --slurpfile tabs "${4:-/dev/null}" "$JQ_DEFS"'
+    def clear_winner: sort_by(-.n) | select(length == 1 or (length > 1 and .[0].n > .[1].n)) | .[0];
+    def without($taken; f): map(select(f as $v | $taken | index($v) | not));
+    ($snap[0].firefox // [] | to_entries | map(.value + {slot: .key})) as $saved
+    | ($cl[0] | map(select(.class == "firefox") | {address, title: (.title | norm)})) as $open
+    | ($tabs[0] // [] | map(.title |= norm) | unique_by_title) as $session
+    | [ $open | unique_by_title[] | . as $w
+        | (first($session[] | select(.title == $w.title) | .urls) // []) as $urls
+        | [ $saved[] | {address: $w.address, slot, n: ((.urls // []) as $u | $u - ($u - $urls) | length)} | select(.n > 0) ]
+        | clear_winner ]
+      | [ group_by(.slot)[] | clear_winner ] as $by_tabs
+    | [ ($saved | without($by_tabs | map(.slot); .slot) | unique_by_title[]) as $s
+        | $open | without($by_tabs | map(.address); .address) | unique_by_title[]
+        | select(.title == $s.title) | {address, slot: $s.slot} ] as $by_title
+    | ($by_tabs + $by_title) as $matched
+    | ($open | without($matched | map(.address); .address)) as $windows
+    | ($saved | without($matched | map(.slot); .slot)) as $slots
+    # One window and one spot left over can only belong to each other.
+    | (if ($windows | length) == 1 and ($slots | length) == 1 then [{address: $windows[0].address, slot: $slots[0].slot}] else [] end) as $last
+    | [ $matched[], $last[] | {address} + ($saved[.slot] | {workspace, x, width}) ]
       + [ $snap[0].terminal | select(. != null and $term != "") | {address: $term, workspace, x, width} ]
     | sort_by(.workspace, .x)'
 }
@@ -114,19 +193,22 @@ apply() { # <plan json>
 restore() {
   # Hyprland can fire its start event again; a running Firefox means we already ran.
   pgrep -x 'firefox(-bin)?' >/dev/null && exit 0
-  local before want now prev='' term='' i
+  local before want now prev='' term='' planned i started
+  started=$(date +%s)
   before=$(clients | jq -c 'map(.address)')
   omarchy-launch-browser &
   omarchy-launch-terminal-herdr &
   [[ -r $SNAPSHOT ]] || exit 0
 
   # Restored windows open as "Mozilla Firefox" and get their titles a moment
-  # later: wait until every saved window is back and the titles stop changing.
+  # later: wait until every saved window is back, the titles stop changing and
+  # Firefox has written this run's session file (it does so within ~15s).
   want=$(jq '.firefox | length' "$SNAPSHOT")
   for (( i = 0; i < 60; i++ )); do
     sleep 1
     now=$(clients | jq -c '[.[] | select(.class == "firefox") | .title] | sort')
-    if (( $(jq length <<<"$now") >= want )) && [[ $now == "$prev" ]] && ! jq -e 'index("Mozilla Firefox")' <<<"$now" >/dev/null; then break; fi
+    if (( $(jq length <<<"$now") >= want )) && [[ $now == "$prev" ]] && ! jq -e 'index("Mozilla Firefox")' <<<"$now" >/dev/null \
+      && (( $(stat -c %Y "$(session_file)" 2>/dev/null || echo 0) >= started )); then break; fi
     prev=$now
   done
 
@@ -134,33 +216,41 @@ restore() {
   term=$(clients | jq -r --argjson before "$before" --slurpfile snap "$SNAPSHOT" '
     [.[] | select(.class == $snap[0].terminal.class) | .address | select(. as $a | $before | index($a) | not)]
     | if length == 1 then .[0] else "" end')
-  apply "$(plan "$SNAPSHOT" <(clients) "$term")"
+  planned=$(plan "$SNAPSHOT" <(clients) "$term" <(tabs))
+  apply "$planned"
+  # Nobody watches a login: keep what this run saw for the boot that comes up wrong.
+  {
+    date -Is
+    echo "waited ${i}s for titles: $now"
+    echo "plan: $(jq -c . <<<"$planned")"
+    echo "result: $(clients | jq -c --argjson p "$planned" '[.[] | select(.address as $a | $p | any(.address == $a)) | {address, workspace: .workspace.name, x: .at[0], y: .at[1], width: .size[0]}]')"
+  } > "$STATE/restore.log"
 }
 
 place() { # put the windows that are open now back where the snapshot has them
   local all; all=$(clients)
-  apply "$(plan "$SNAPSHOT" <(echo "$all") "$(terminal_address "$all")")"
+  apply "$(plan "$SNAPSHOT" <(echo "$all") "$(terminal_address "$all")" <(tabs))"
 }
 
 # Omarchy closes windows one by one, and Firefox then remembers only the last
 # one closed. Quitting the process instead saves every window as one session.
 exit_session() { # <reboot|shutdown|logout>
-  local pid
-  snapshot
+  local pid all
+  all=$(clients)
+  snapshot "$all"
   pid=$(clients | jq -r 'first(.[] | select(.class == "firefox") | .pid) // empty')
   if [[ -n $pid ]]; then
     kill -TERM "$pid"
     timeout 15 tail --pid="$pid" -f /dev/null || die "Firefox did not quit within 15s; not running '$1'"
+    # The file Firefox wrote on its way out is exact; the one before can be 15s old.
+    snapshot "$all"
   fi
   exec omarchy system "$1"
 }
 
 backup() {
   local src latest
-  # recovery.jsonlz4 while Firefox runs, sessionstore.jsonlz4 once it has quit.
-  # find exits non-zero for the profile root this install doesn't use.
-  src=$({ find "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox" -maxdepth 3 \
-    \( -name recovery.jsonlz4 -o -name sessionstore.jsonlz4 \) -printf '%T@\t%p\n' 2>/dev/null || true; } | sort -rn | head -1 | cut -f2)
+  src=$(session_file)
   [[ -n $src ]] || die "no Firefox session file found"
   mkdir -p "$BACKUPS"
   latest=$(find "$BACKUPS" -type f -printf '%T@\t%p\n' | sort -rn | head -1 | cut -f2)
@@ -176,7 +266,8 @@ case ${1:-} in
   restore) restore ;;
   snapshot) snapshot ;;
   place) place ;;
-  plan) [[ $# -ge 3 ]] || die "usage: firefox-session plan <snapshot> <clients> [terminal-address]"; plan "${@:2}" ;;
+  plan) [[ $# -ge 3 ]] || die "usage: firefox-session plan <snapshot> <clients> [terminal-address] [tabs]"; plan "${@:2}" ;;
+  tabs) tabs "${@:2}" ;;
   backup) backup ;;
-  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|restore|place|snapshot|plan|backup>" ;;
+  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|restore|place|snapshot|plan|tabs|backup>" ;;
 esac

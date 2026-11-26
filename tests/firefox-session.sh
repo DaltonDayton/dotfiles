@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Behavior of features/firefox-session/files/.local/bin/firefox-session that needs
-# no compositor: `plan` (snapshot + window list -> placements) and `backup`, against
+# no compositor: `plan` (snapshot + window list + tabs -> placements), `tabs` and `backup`, against
 # fixture JSON and a throwaway HOME. exit and restore drive Hyprland and Firefox, so
 # they are checked by an actual reboot.
 set -uo pipefail
@@ -52,6 +52,73 @@ jq '.firefox += [{"title": "Home / X", "workspace": "2", "x": 0, "width": 500}]'
 win 0xa firefox "Home / X — Mozilla Firefox" | clients
 check "title saved twice is left" is "$("$script" plan "$tmp/dup.json" "$tmp/clients.json" | jq -c .)" '[]'
 check "no snapshot gives an empty plan" is "$("$script" plan "$tmp/missing.json" "$tmp/clients.json" | jq -c .)" '[]'
+
+echo "== plan by tabs"
+# The session lists each window as its active tab's title plus every tab's URL.
+session() { jq -cs . > "$tmp/tabs.json"; }
+tabwin() { # <active title> <url...>
+  jq -cn --arg t "$1" '{title: $t, urls: $ARGS.positional}' --args "${@:2}"
+}
+tplaced() { "$script" plan "$tmp/tabsnap.json" "$tmp/clients.json" "" "$tmp/tabs.json" | jq -c --arg a "$1" '.[] | select(.address == $a) | [.workspace, .x, .width]'; }
+cat > "$tmp/tabsnap.json" <<'EOF'
+{
+  "firefox": [
+    {"title": "Home / X", "urls": ["https://x.com/home", "https://x.com/i/lists"], "workspace": "1", "x": 12, "width": 576},
+    {"title": "Old Video", "urls": ["https://calendar.google.com/calendar/u/0/r", "https://a.example/1", "https://a.example/2"], "workspace": "1", "x": 602, "width": 2826},
+    {"title": "dotfiles", "urls": ["https://github.com/me/dotfiles", "https://mail.example/inbox", "https://a.example/1"], "workspace": "11", "x": 1727, "width": 1667}
+  ],
+  "terminal": null
+}
+EOF
+
+{ win 0xa firefox "Home / X — Mozilla Firefox"
+  win 0xb firefox "A page opened today — Mozilla Firefox"
+  win 0xc firefox "Inbox — Mozilla Firefox"; } | clients
+{ tabwin "Home / X" https://x.com/home
+  tabwin "A page opened today" https://calendar.google.com/calendar/u/0/r https://new.example/today
+  tabwin "(2) Inbox" https://mail.example/inbox https://github.com/me/dotfiles https://a.example/1 https://a.example/2; } | session
+check "changed active tab is placed by its other tabs" is "$(tplaced 0xb)" '["1",602,2826]'
+check "tabs added and removed still match"            is "$(tplaced 0xa)" '["1",12,576]'
+check "shared tabs go to the bigger overlap"          is "$(tplaced 0xc)" '["11",1727,1667]'
+
+{ win 0xa firefox "Home / X — Mozilla Firefox"; win 0xb firefox "Elsewhere — Mozilla Firefox"; } | clients
+{ tabwin "Home / X" https://x.com/home; tabwin "Elsewhere" https://a.example/1; } | session
+check "equal overlap with two slots is left" is "$(tplaced 0xb)" ''
+
+{ win 0xa firefox "Home / X — Mozilla Firefox"; win 0xb firefox "Clone — Mozilla Firefox"; win 0xc firefox "Inbox — Mozilla Firefox"; } | clients
+{ tabwin "Home / X" https://x.com/home https://x.com/i/lists
+  tabwin "Clone" https://x.com/home
+  tabwin "Inbox" https://mail.example/inbox; } | session
+check "two windows on one slot: bigger overlap wins" is "$(tplaced 0xa)" '["1",12,576]'
+check "the last window and slot left over are paired" is "$(tplaced 0xb)" '["1",602,2826]'
+
+{ win 0xa firefox "Home / X — Mozilla Firefox"; win 0xb firefox "Nothing saved — Mozilla Firefox"; win 0xd firefox "Also new — Mozilla Firefox"; } | clients
+{ tabwin "Home / X" https://x.com/home; tabwin "Nothing saved" https://z.example/; tabwin "Also new" https://y.example/; } | session
+check "two unmatched windows are both left" is "$(tplaced 0xb)$(tplaced 0xd)" ''
+
+{ win 0xa firefox "Home / X — Mozilla Firefox"; win 0xb firefox "Some Video - YouTube — Mozilla Firefox"; win 0xc firefox "dotfiles — Mozilla Firefox"; } | clients
+tabwin "Home / X" https://x.com/home | session
+check "snapshot without tabs still matches by title" is "$("$script" plan "$tmp/snapshot.json" "$tmp/clients.json" "" "$tmp/tabs.json" | jq -c 'map(.address)')" '["0xa","0xb","0xc"]'
+
+echo "== tabs"
+# A mozlz4 file is a magic, a length, then one LZ4 block; a block of literals only is valid.
+python3 - "$tmp/session.jsonlz4" <<'EOF'
+import json, sys
+tab = lambda title, url, **kw: {"entries": [{"url": "https://old.example/", "title": "old"}, {"url": url, "title": title}], "index": 2, **kw}
+body = json.dumps({"windows": [
+    {"selected": 2, "tabs": [tab("Calendar", "https://calendar.google.com/calendar/u/0/r/week?pli=1#x", pinned=True),
+                             tab("Watching", "https://video.example/watch?v=abc"),
+                             tab("Also watching", "https://video.example/watch?v=def")]},
+    {"selected": 1, "tabs": [tab("Home / X", "https://x.com/home")]},
+]}).encode()
+n, ext = len(body) - 15, b""
+while n >= 255: ext += b"\xff"; n -= 255
+open(sys.argv[1], "wb").write(b"mozLz40\0" + len(body).to_bytes(4, "little") + b"\xf0" + ext + bytes([n]) + body)
+EOF
+check "tabs lists each window's active title and tab urls" is "$("$script" tabs "$tmp/session.jsonlz4" | jq -c .)" \
+  '[{"title":"Watching","urls":["https://calendar.google.com/calendar/u/0/r/week","https://video.example/watch"]},{"title":"Home / X","urls":["https://x.com/home"]}]'
+echo junk > "$tmp/junk.jsonlz4"
+check "tabs rejects a file that is not a session" bash -c '! "$0" tabs "$1" 2>/dev/null' "$script" "$tmp/junk.jsonlz4"
 
 echo "== backup"
 export HOME=$tmp/home XDG_STATE_HOME=$tmp/home/.local/state
