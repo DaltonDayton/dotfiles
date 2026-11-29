@@ -1,7 +1,7 @@
 # Layered on top of Omarchy's ~/.config/git/config via [include].
 [user]
 	name = Dalton Dayton
-	email = daltondayton1@gmail.com
+	email = 50755420+DaltonDayton@users.noreply.github.com
 [init]
 	defaultBranch = main
 [core]
