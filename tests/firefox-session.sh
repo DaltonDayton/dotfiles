@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Behavior of features/firefox-session/files/.local/bin/firefox-session that needs
-# no compositor: `plan` (snapshot + window list + tabs -> placements), `tabs` and `backup`, against
+# no compositor: `plan` (snapshot + window list + tabs -> placements), `compose`, `tabs` and `backup`, against
 # fixture JSON and a throwaway HOME. exit and restore drive Hyprland and Firefox, so
 # they are checked by an actual reboot.
 set -uo pipefail
@@ -99,6 +99,37 @@ check "two unmatched windows are both left" is "$(tplaced 0xb)$(tplaced 0xd)" ''
 { win 0xa firefox "Home / X — Mozilla Firefox"; win 0xb firefox "Some Video - YouTube — Mozilla Firefox"; win 0xc firefox "dotfiles — Mozilla Firefox"; } | clients
 tabwin "Home / X" https://x.com/home | session
 check "snapshot without tabs still matches by title" is "$("$script" plan "$tmp/snapshot.json" "$tmp/clients.json" "" "$tmp/tabs.json" | jq -c 'map(.address)')" '["0xa","0xb","0xc"]'
+
+# 2026-11-30: one restored tab failed to load, so its window title matched neither
+# the snapshot nor the session file, which names that tab by its URL.
+{ win 0xa firefox "Home / X — Mozilla Firefox"
+  win 0xb firefox "Problem loading page — Mozilla Firefox"
+  win 0xc firefox "Inbox — Mozilla Firefox"; } | clients
+{ tabwin "Inbox" https://mail.example/inbox https://github.com/me/dotfiles
+  tabwin "http://127.0.0.1:8137/" https://calendar.google.com/calendar/u/0/r https://a.example/2
+  tabwin "Home / X" https://x.com/home; } | session
+check "window whose title is not in the session is paired by elimination" is "$(tplaced 0xb)" '["1",602,2826]'
+check "and the windows with known titles still go by their tabs"          is "$(tplaced 0xa)$(tplaced 0xc)" '["1",12,576]["11",1727,1667]'
+
+echo "== compose"
+# What snapshot writes, from a window list and the session's tabs.
+saved() { "$script" compose "$tmp/clients.json" "$tmp/tabs.json" "${2:-}" | jq -c --arg t "$1" '.firefox[] | select(.title == $t) | .urls'; }
+{ win 0xa firefox "Home / X — Mozilla Firefox"
+  win 0xb firefox "Keybind Planner — Mozilla Firefox"
+  win 0xc firefox "(2) Inbox — Mozilla Firefox"
+  win 0xe com.mitchellh.ghostty "desktop: dotfiles"; } | clients
+{ tabwin "Home / X" https://x.com/home
+  tabwin "Stale title" https://a.example/1 https://a.example/2
+  tabwin "Inbox" https://mail.example/inbox; } | session
+check "window gets the tabs of the session entry with its title" is "$(saved Inbox)" '["https://mail.example/inbox"]'
+check "one window off the session's titles gets the entry left over" is "$(saved "Keybind Planner")" '["https://a.example/1","https://a.example/2"]'
+check "spot is recorded" is "$("$script" compose "$tmp/clients.json" "$tmp/tabs.json" | jq -c '.firefox[0] | [.workspace, .x, .width]')" '["1",0,100]'
+check "terminal is recorded by address" is "$("$script" compose "$tmp/clients.json" "$tmp/tabs.json" 0xe | jq -c '.terminal')" '{"class":"com.mitchellh.ghostty","workspace":"1","x":0,"width":100}'
+check "no terminal address leaves it null" is "$("$script" compose "$tmp/clients.json" "$tmp/tabs.json" | jq -c '.terminal')" 'null'
+{ tabwin "Home / X" https://x.com/home
+  tabwin "Stale title" https://a.example/1
+  tabwin "Another stale title" https://mail.example/inbox; } | session
+check "two windows off the session's titles get no tabs" is "$(saved "Keybind Planner")$(saved Inbox)" '[][]'
 
 echo "== tabs"
 # A mozlz4 file is a magic, a length, then one LZ4 block; a block of literals only is valid.

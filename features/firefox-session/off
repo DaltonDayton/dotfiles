@@ -3,3 +3,9 @@ for action in reboot shutdown logout; do menu_drop "system.$action"; done
 # Snapshot and backups under ~/.local/state/firefox-session stay: they are data.
 timer=firefox-session-backup.timer
 if systemctl --user -q is-enabled "$timer" 2>/dev/null; then run systemctl --user disable --now "$timer"; fi
+
+# Firefox has copied the value into prefs.js by now, so the prompt stays off
+# until it is ticked again in Settings > General > "Ask before quitting with Ctrl+Q".
+for profile in ~/.config/mozilla/firefox/*/ ~/.mozilla/firefox/*/; do
+  [[ -f ${profile}user.js ]] && remove_line "${profile}user.js" 'user_pref("browser.warnOnQuitShortcut", false);'
+done

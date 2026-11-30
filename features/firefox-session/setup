@@ -7,3 +7,9 @@ done
 timer=firefox-session-backup.timer
 (( CHANGED )) && run systemctl --user daemon-reload
 systemctl --user -q is-enabled "$timer" 2>/dev/null || run systemctl --user enable --now "$timer"
+
+# exit quits Firefox with Ctrl+Q, and its "Quit Firefox or close current tab?"
+# prompt would stall that. user.js is read at Firefox's next start.
+for profile in ~/.config/mozilla/firefox/*/ ~/.mozilla/firefox/*/; do
+  [[ -f $profile/prefs.js ]] && ensure_line "${profile}user.js" 'user_pref("browser.warnOnQuitShortcut", false);'
+done

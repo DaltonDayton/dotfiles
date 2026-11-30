@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Keep Firefox's multi-window session across reboots and put the windows back.
-#   firefox-session exit <reboot|shutdown|logout>   snapshot, quit Firefox whole, then `omarchy system <action>`
+#   firefox-session exit <reboot|shutdown|logout>   quit, then `omarchy system <action>`
+#   firefox-session quit                            snapshot, then quit Firefox whole (what exit does before the power action)
 #   firefox-session restore                         open Firefox and herdr, then place them from the snapshot
 #   firefox-session place                           re-apply the snapshot to the windows open now
 #   firefox-session snapshot                        record where the Firefox windows and the herdr terminal sit
 #   firefox-session plan <snapshot> <clients> [terminal-address] [tabs]   placements as JSON (no side effects)
+#   firefox-session compose <clients> <tabs> [terminal-address]   the snapshot those would give, as JSON (no side effects)
 #   firefox-session tabs [session-file]             each window's active tab title and tab URLs, as JSON
 #   firefox-session backup                          keep a dated copy of the session file
 set -euo pipefail
@@ -94,24 +96,35 @@ terminal_address() { # <clients json>
   done
 }
 
+# A window is paired with the session entry that has its title. The session
+# file can name a tab differently than the window does (a page that set its
+# title late, a tab that failed to load), so the one window and one entry left
+# over are paired too. Anything else is saved without tabs, to match on title.
+compose() { # <clients file> <tabs file> [terminal-address] [prior terminal json]
+  jq -n --slurpfile cl "$1" --slurpfile tabs "$2" --arg term "${3:-}" --argjson prior "${4:-null}" "$JQ_DEFS"'
+    def spot: {workspace: .workspace.name, x: .at[0], width: .size[0]};
+    ($cl[0] | map(select(.class == "firefox") | {address, title: (.title | norm)} + spot)) as $windows
+    | ($tabs[0] // [] | to_entries | map(.value + {entry: .key}) | map(.title |= norm)) as $session
+    | [ $windows | unique_by_title[] | . as $w
+        | first($session | unique_by_title[] | select(.title == $w.title)) | {address: $w.address, entry, urls} ] as $by_title
+    | ($windows | map(select(.address as $a | $by_title | any(.address == $a) | not))) as $rest
+    | ($session | map(select(.entry as $e | $by_title | any(.entry == $e) | not))) as $spare
+    | ($by_title + (if ($rest | length) == 1 and ($spare | length) == 1 then [{address: $rest[0].address, urls: $spare[0].urls}] else [] end)) as $paired
+    | {
+      firefox: [ $windows[] | . as $w | {title, urls: (first($paired[] | select(.address == $w.address) | .urls) // [])} + {workspace, x, width} ],
+      terminal: (first($cl[0][] | select(.address == $term) | {class} + spot) // $prior)
+    }'
+}
+
 snapshot() { # [clients json]
-  local all term session prior='null'
+  local all session prior='null'
   all=${1:-$(clients)}
-  term=$(terminal_address "$all")
   # Without the session file the snapshot still holds titles to match on.
   session=$(tabs) || session='[]'
+  # An ambiguous terminal keeps its last known spot instead of losing it.
   [[ -r $SNAPSHOT ]] && prior=$(jq -c '.terminal // null' "$SNAPSHOT")
   mkdir -p "$STATE"
-  # An ambiguous terminal keeps its last known spot instead of losing it.
-  jq --arg term "$term" --argjson prior "$prior" --argjson session "$session" "$JQ_DEFS"'
-    def spot: {workspace: .workspace.name, x: .at[0], width: .size[0]};
-    ($session | map(.title |= norm) | unique_by_title) as $session
-    | (map(select(.class == "firefox") | {title: (.title | norm)}) | unique_by_title | map(.title)) as $own
-    | {
-      firefox: [.[] | select(.class == "firefox") | (.title | norm) as $t
-        | {title: $t, urls: (first($session[] | select(.title == $t and ($own | index($t))) | .urls) // [])} + spot],
-      terminal: (first(.[] | select(.address == $term) | {class} + spot) // $prior)
-    }' <<<"$all" > "$SNAPSHOT.tmp"
+  compose <(echo "$all") <(echo "$session") "$(terminal_address "$all")" "$prior" > "$SNAPSHOT.tmp"
   mv "$SNAPSHOT.tmp" "$SNAPSHOT"
 }
 
@@ -233,18 +246,32 @@ place() { # put the windows that are open now back where the snapshot has them
 }
 
 # Omarchy closes windows one by one, and Firefox then remembers only the last
-# one closed. Quitting the process instead saves every window as one session.
-exit_session() { # <reboot|shutdown|logout>
-  local pid all
+# one closed. Ctrl+Q is Firefox's own Quit: every window is saved as one
+# session, written out in full before the process ends. A signal is not the
+# same thing: Firefox dies on SIGTERM and comes back from its recovery file,
+# which can be many seconds behind what was on screen.
+quit() {
+  local all addr pid state
   all=$(clients)
   snapshot "$all"
-  pid=$(clients | jq -r 'first(.[] | select(.class == "firefox") | .pid) // empty')
-  if [[ -n $pid ]]; then
+  read -r addr pid < <(jq -r 'first(.[] | select(.class == "firefox") | "\(.address) \(.pid)") // empty' <<<"$all") || return 0
+  # Down and up apart: Hyprland's one-shot shortcut can leave the key held.
+  for state in down up; do
+    dispatch "hl.dsp.send_key_state({ mods = \"CTRL\", key = \"Q\", state = \"$state\", window = \"address:$addr\" })"
+    sleep 0.05
+  done
+  if ! timeout 15 tail --pid="$pid" -f /dev/null; then
+    # Something held the quit up (a dialog, a hung page). Losing the last few
+    # seconds of tab changes beats losing the reboot or closing window by window.
     kill -TERM "$pid"
-    timeout 15 tail --pid="$pid" -f /dev/null || die "Firefox did not quit within 15s; not running '$1'"
-    # The file Firefox wrote on its way out is exact; the one before can be 15s old.
-    snapshot "$all"
+    timeout 15 tail --pid="$pid" -f /dev/null || die "Firefox did not quit"
   fi
+  # The file Firefox wrote on its way out is exact; the one before can be stale.
+  snapshot "$all"
+}
+
+exit_session() { # <reboot|shutdown|logout>
+  quit
   exec omarchy system "$1"
 }
 
@@ -263,11 +290,13 @@ case ${1:-} in
   exit)
     [[ ${2:-} == @(reboot|shutdown|logout) ]] || die "usage: firefox-session exit <reboot|shutdown|logout>"
     exit_session "$2" ;;
+  quit) quit ;;
   restore) restore ;;
   snapshot) snapshot ;;
   place) place ;;
   plan) [[ $# -ge 3 ]] || die "usage: firefox-session plan <snapshot> <clients> [terminal-address] [tabs]"; plan "${@:2}" ;;
+  compose) [[ $# -ge 3 ]] || die "usage: firefox-session compose <clients> <tabs> [terminal-address]"; compose "${@:2:3}" ;;
   tabs) tabs "${@:2}" ;;
   backup) backup ;;
-  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|restore|place|snapshot|plan|tabs|backup>" ;;
+  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|quit|restore|place|snapshot|plan|compose|tabs|backup>" ;;
 esac
