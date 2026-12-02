@@ -33,6 +33,16 @@ o.bind("SUPER + CTRL + Down", "Grow window height", resize(0, 25), { repeating =
 -- One key instead of stock CTRL+ALT+TAB.
 o.bind("SUPER + U", "Focus other monitor", hl.dsp.focus({ monitor = "+1" }))
 
+-- == Every monitor back to its first workspace (SUPER+R)
+-- The focused monitor goes last so focus stays where it was.
+o.bind("SUPER + R", "Reset all monitors to workspace 1", function()
+  local focused = hl.get_active_monitor()
+  for _, m in ipairs(hl.get_monitors()) do
+    if m.name ~= focused.name then o.workspaces.focus(1, m.name)() end
+  end
+  o.workspaces.focus(1, focused.name)()
+end)
+
 -- == New tiled windows open on the side of the cursor
 -- Omarchy's default (2) always splits right/bottom.
 hl.config({ dwindle = { force_split = 0 } })
