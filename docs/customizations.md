@@ -30,6 +30,7 @@ stock, where that matters for a review:
 - **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).
 - **nvim**: personal Neovim config, Omarchy's LazyVim moved aside.
 - **openrgb**: replays the "default" profile at login.
+- **restore-after-reconnect**: a 5 s sampling timer plus handlers on monitor removed / added. Samples every window while all monitors are present; when one drops and returns within a minute, puts each of its windows back on its workspace, floats at their position and size (the bottom monitor drops for a second on every wake).
 - **special-workspaces**: binds SUPER+ALT+O (Obsidian), SUPER+ALT+B (Playwright), SUPER+SHIFT+ALT+O.
 - **ssh-pve**: SSH host entry for pve over Tailscale.
 - **unity**: Unity Editor opaque, Neovim as script editor.
@@ -92,7 +93,7 @@ Intel Arc) follows it except here. Brought level with the desktop on 2026-11-19,
 omarchy 4.5.0-3.
 
 - **Features only here**: lid-hibernate (suspend, then hibernate after 60 min).
-- **Desktop features not here**: battlenet-tsm, desktop-extras, monitors-desktop, openrgb, overlayed, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
+- **Desktop features not here**: battlenet-tsm, desktop-extras, monitors-desktop, openrgb, overlayed, restore-after-reconnect, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
 - **local-wallpapers**: enabled, folder and manifest empty until wallpapers are copied over by hand.
 - **Bar**: background `none`, same Elsewhen cities; system monitor shows cpu and memory only (no k10temp); no tray pins, no tailscale widget; `superwhisper.panel` in tray.
 - **Themes**: stock catppuccin current. Installed extras: bauhaus, ghost-pastel, rose-pine-dark, rose-pine-moon, void.
