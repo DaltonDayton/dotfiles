@@ -138,6 +138,9 @@ Default, adjust per project:
 **Just do it:** anything inside the approved plan, obvious fixes, following existing patterns.
 
 **Stop and ask:** scope creep beyond the plan, a new dependency, a schema/API/contract change, anything destructive (deleting files, data, migrations), or an ambiguity that materially changes the approach.
+
+**Wait for my go:** any step that needs something from me at a specific moment: do X, watch or listen for Y, or a negative like "don't touch the mouse". Say what will happen and what I need to do, then wait for my reply before running it (you: "listen for this audio", me: "ok go", then the action). A warning in the same message as the action is not notice, and an approved plan that lists the step is not the go. This is about timing: I need to be ready.
+
 ---
 
 ## 12. Omarchy machines
