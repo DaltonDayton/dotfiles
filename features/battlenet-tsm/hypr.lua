@@ -27,7 +27,10 @@ end)
 -- Wine's activation requests otherwise warp the cursor on every open/close.
 o.window({ class = "^steam_app_battlenet$" }, { focus_on_activate = false })
 -- World of Warcraft opens on the games workspace (slot 6 of the bottom monitor) and
--- stays on-screen. Its GxMaximize asks X11 for (0,0); Hyprland lays XWayland monitors
+-- stays on-screen. The slot's workspace id depends on which monitors are connected,
+-- and at login this file loads before the bottom one is, so a window rule would
+-- carry the wrong id: work it out when the window opens.
+-- Its GxMaximize asks X11 for (0,0); Hyprland lays XWayland monitors
 -- in a row and converts that relative to the window's current monitor, so on the
 -- lower of two stacked monitors the window lands one monitor-width off the left
 -- edge. The request arrives after mapping (and again on display changes), so a
@@ -39,11 +42,21 @@ local function bottom_monitor()
   end
   return bottom
 end
-local wow = { class = "^steam_app_battlenet$", title = "^World of Warcraft$" }
-local games = bottom_monitor()
-if games then
-  o.window(wow, { workspace = tostring(o.workspaces.workspace_id(games, 6)) })
+-- Wine hides the window on a display change and shows it again, which arrives as
+-- another open: only a launch should take you to the game. A window open as this
+-- file loads (a config reload) has been launched already.
+local launched = {}
+for _, w in ipairs(hl.get_windows()) do launched[w.address] = true end
+local function send_wow_to_games(window)
+  local games = bottom_monitor()
+  if not games then return end
+  local id = o.workspaces.workspace_id(games, 6)
+  hl.dispatch(hl.dsp.window.move({
+    workspace = tostring(id), follow = not launched[window.address], window = "address:" .. window.address,
+  }))
+  launched[window.address] = true
 end
+hl.on("window.destroy", function(window) launched[window.address] = nil end)
 local function keep_wow_on_screen(window)
   local m = window.monitor
   if not m or not window.mapped or window.title ~= "World of Warcraft" then return end
@@ -53,7 +66,13 @@ local function keep_wow_on_screen(window)
 end
 hl.on("window.open", function(window)
   if window.class ~= "steam_app_battlenet" then return end
+  local sent = false
   local function check(left)
+    -- The title can arrive after the window maps.
+    if not sent and window.title == "World of Warcraft" then
+      sent = true
+      send_wow_to_games(window)
+    end
     keep_wow_on_screen(window)
     if left > 0 then
       hl.timer(function() check(left - 1) end, { type = "oneshot", timeout = 1000 })
