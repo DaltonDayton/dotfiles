@@ -17,13 +17,15 @@ is()    { [ "$1" = "$2" ]; }
 # --- fixtures ---------------------------------------------------------------
 om=$tmp/omarchy repo=$tmp/repo cfg=$tmp/cfg marker=$tmp/state/dotfiles/omarchy-changed
 export OMARCHY_PATH=$om XDG_CONFIG_HOME=$cfg XDG_STATE_HOME=$tmp/state PATH=$tmp/bin:$PATH
-mkdir -p "$tmp/bin" "$om/default/hypr/bindings" "$om/default/omarchy" "$om/config/omarchy" "$om/migrations" \
+export OMARCHY_REGION_FILE=$tmp/region   # absent: the global region
+mkdir -p "$tmp/bin" "$om/default/hypr/bindings/regions" "$om/default/omarchy" "$om/config/omarchy" "$om/migrations" \
          "$repo/upstream" "$repo/features/t" "$cfg/omarchy"
 printf '#!/bin/bash\ncat %q\n' "$tmp/version" > "$tmp/bin/omarchy-version"; chmod +x "$tmp/bin/omarchy-version"
 echo 4.5.0-3 > "$tmp/version"
 cp "$src/omarchy-diff" "$src/omarchy-review" "$repo/"
 cat > "$repo/upstream/watch" <<'W'
 default/hypr/bindings/*.lua
+default/hypr/bindings/regions/*.lua
 default/hypr/input.lua
 default/hypr/looknfeel.lua
 default/hypr/windows.lua
@@ -34,6 +36,8 @@ W
 cat > "$repo/features/t/hypr.lua" <<'L'
 o.bind("SUPER + ALT + SHIFT + B", "Mine", "true")
 o.bind("SUPER + ALT + O", "Mine too", "true")
+o.bind("SUPER + SHIFT + M", "Mine over a region key", "true")
+o.bind("SUPER + SHIFT + W", "Mine over another region's key", "true")
 hl.config({ input = { touchpad = { natural_scroll = true } } })
 hl.config({
   misc = { focus_on_activate = false },
@@ -43,6 +47,8 @@ cat > "$om/default/hypr/bindings/tiling.lua" <<'L'
 o.bind("SUPER + SHIFT + ALT + B", "Stock thing", "true")
 o.bind("SUPER + RETURN", "Terminal", "true")
 L
+printf 'o.bind("SUPER + SHIFT + M", "Region music", "true")\n' > "$om/default/hypr/bindings/regions/global.lua"
+printf 'o.bind("SUPER + SHIFT + W", "Other region chat", "true")\n' > "$om/default/hypr/bindings/regions/cn.lua"
 printf 'hl.config({ input = { touchpad = { natural_scroll = false } } })\n' > "$om/default/hypr/input.lua"
 printf 'hl.config({ misc = { focus_on_activate = true } })\n' > "$om/default/hypr/looknfeel.lua"
 printf -- '-- windows\n' > "$om/default/hypr/windows.lua"
@@ -73,6 +79,8 @@ check "collision reported with stock description" has 'Stock thing' out
 check "collision names my key"                   has 'SUPER + ALT + SHIFT + B' out
 check "collision names my feature"               has 'features/t/hypr.lua' out
 check "non-colliding key not reported"           hasnt 'SUPER + ALT + O' out
+check "collision with this region's keys"        has 'Region music' out
+check "another region's keys ignored"            hasnt 'Other region chat' out
 
 # --- 3. my bar keys versus stock, flagged only when stock moved -------------
 check "differing bar key listed"                 has 'bar.background' out

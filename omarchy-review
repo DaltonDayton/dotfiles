@@ -84,10 +84,14 @@ for rel in "${changed[@]}"; do echo "== $rel"; cat "$work/$rel"; done
 norm_key() { tr '[:lower:]' '[:upper:]' <<<"$1" | tr -d ' ' | awk -F+ '
   { n = split($0, t, "+"); key = t[n]; delete m; for (i = 1; i < n; i++) m[i] = t[i]
     asort(m); s = ""; for (i = 1; i < n; i++) s = s m[i] "+"; print s key }'; }
+# Stock loads one region's app hotkeys (o.region() in default/hypr/helpers.lua).
+region_file=${OMARCHY_REGION_FILE:-/etc/omarchy/region}
+region=$([[ -f $region_file ]] && cat "$region_file" || true); region=${region:-global}
 declare -A stock_key=()
 while IFS=$'\t' read -r file key desc; do
   stock_key[$(norm_key "$key")]="\"$desc\" (${file#"$omarchy/"})"
-done < <(grep -Ho 'o\.bind[a-z_]*("[^"]*", *"[^"]*"' "$omarchy"/default/hypr/bindings.lua "$omarchy"/default/hypr/bindings/*.lua 2>/dev/null |
+done < <(grep -Ho 'o\.bind[a-z_]*("[^"]*", *"[^"]*"' "$omarchy"/default/hypr/bindings.lua "$omarchy"/default/hypr/bindings/*.lua \
+    "$omarchy/default/hypr/bindings/regions/$region.lua" 2>/dev/null |
   sed -E 's/^([^:]*):o\.bind[a-z_]*\("([^"]*)", *"([^"]*)"$/\1\t\2\t\3/')
 hits=()
 while IFS=$'\t' read -r file key; do
