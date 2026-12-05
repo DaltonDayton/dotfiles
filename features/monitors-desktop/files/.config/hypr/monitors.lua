@@ -1,5 +1,8 @@
--- Dual 3440x1440 ultrawides, stacked. Keep scale on omarchy_monitor_scale:
--- the bar's scaling widget persists by rewriting that variable.
+-- Dual 3440x1440 ultrawides, stacked. This file alone sets the monitors: the
+-- display panel's saved choices would otherwise override it per monitor, so a
+-- change made there lasts only until Hyprland reloads.
+omarchy_monitor_panel_settings = false
+
 local omarchy_gdk_scale = 1
 local omarchy_monitor_scale = 1
 
