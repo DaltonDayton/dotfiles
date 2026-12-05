@@ -4,9 +4,10 @@ for action in reboot shutdown logout; do
   menu_set "system.$action" "{\"action\":\"\$HOME/.local/bin/firefox-session exit $action\"}"
 done
 
-timer=firefox-session-backup.timer
 (( CHANGED )) && run systemctl --user daemon-reload
-systemctl --user -q is-enabled "$timer" 2>/dev/null || run systemctl --user enable --now "$timer"
+for timer in firefox-session-backup.timer firefox-session-snapshot.timer; do
+  systemctl --user -q is-enabled "$timer" 2>/dev/null || run systemctl --user enable --now "$timer"
+done
 
 # exit quits Firefox with Ctrl+Q, and its "Quit Firefox or close current tab?"
 # prompt would stall that. user.js is read at Firefox's next start.

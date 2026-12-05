@@ -5,6 +5,8 @@
 #   firefox-session restore                         open Firefox and herdr, then place them from the snapshot
 #   firefox-session place                           re-apply the snapshot to the windows open now
 #   firefox-session snapshot                        record where the Firefox windows and the herdr terminal sit
+#   firefox-session autosnapshot                    the same on a timer: only with Firefox open and no restore running
+#   firefox-session repair [session-file]           reopen the windows a window-by-window shutdown closed; prints how many
 #   firefox-session plan <snapshot> <clients> [terminal-address] [tabs]   placements as JSON (no side effects)
 #   firefox-session compose <clients> <tabs> [terminal-address]   the snapshot those would give, as JSON (no side effects)
 #   firefox-session tabs [session-file]             each window's active tab title and tab URLs, as JSON
@@ -34,15 +36,13 @@ session_file() {
     \( -name recovery.jsonlz4 -o -name sessionstore.jsonlz4 \) -printf '%T@\t%p\n' 2>/dev/null || true; } | sort -rn | head -1 | cut -f2
 }
 
-# What a window is, beyond its active tab: the session file lists every tab.
-# URLs lose their query and fragment so a tab on another view of the same page
-# still counts as that tab.
-tabs() { # [session file]
-  local src=${1:-$(session_file)}
-  [[ -n $src ]] || die "no Firefox session file found"
-  python3 - "$src" <<'PY'
-import json, sys
+# Firefox's session file, decoded once for both of its readers.
+session_py() { # <tabs|repair> <session file>
+  python3 - "$@" <<'PY'
+import json, os, sys
 from urllib.parse import urlsplit
+
+MAGIC = b"mozLz40\0"
 
 def lz4_block(src):
     out, i = bytearray(), 0
@@ -69,16 +69,61 @@ def entry(tab):
     entries = tab.get("entries") or [{}]
     return entries[max(1, min(tab.get("index", 1), len(entries))) - 1]
 
-data = open(sys.argv[1], "rb").read()
-if data[:8] != b"mozLz40\0": sys.exit(f"firefox-session: {sys.argv[1]} is not a Firefox session file")
-windows = []
-for window in json.loads(lz4_block(data[12:])).get("windows", []):
-    tabs = window.get("tabs") or [{}]
-    active = tabs[max(1, min(window.get("selected", 1), len(tabs))) - 1]
-    urls = {urlsplit(entry(t)["url"])._replace(query="", fragment="").geturl() for t in tabs if entry(t).get("url")}
-    windows.append({"title": entry(active).get("title", ""), "urls": sorted(urls)})
-json.dump(windows, sys.stdout)
+mode, path = sys.argv[1:3]
+data = open(path, "rb").read()
+if data[:8] != MAGIC: sys.exit(f"firefox-session: {path} is not a Firefox session file")
+session = json.loads(lz4_block(data[12:]))
+
+if mode == "tabs":
+    windows = []
+    for window in session.get("windows", []):
+        tabs = window.get("tabs") or [{}]
+        active = tabs[max(1, min(window.get("selected", 1), len(tabs))) - 1]
+        urls = {urlsplit(entry(t)["url"])._replace(query="", fragment="").geturl() for t in tabs if entry(t).get("url")}
+        windows.append({"title": entry(active).get("title", ""), "urls": sorted(urls)})
+    json.dump(windows, sys.stdout)
+else:
+    # Closed in the session's last seconds means closed by the shutdown; a
+    # window closed any earlier was closed on purpose.
+    last = session.get("session", {}).get("lastUpdate", 0)
+    closed = session.get("_closedWindows", [])
+    lost = [w for w in closed if last and w.get("closedAt") and last - w["closedAt"] <= 5000]
+    print(len(lost))
+    if lost:
+        session["_closedWindows"] = [w for w in closed if not any(w is l for l in lost)]
+        for w in reversed(lost):  # the list runs from the most recently closed
+            w.pop("closedAt", None); w.pop("closedId", None)
+            session.setdefault("windows", []).append(w)
+        body = json.dumps(session).encode()
+        # A block of literals only is valid LZ4; Firefox compresses it again at its next save.
+        n, ext = len(body) - 15, b""
+        while n >= 255: ext += b"\xff"; n -= 255
+        with open(path + ".tmp", "wb") as f:
+            f.write(MAGIC + len(body).to_bytes(4, "little") + b"\xf0" + ext + bytes([n]) + body)
+        os.replace(path + ".tmp", path)
 PY
+}
+
+# What a window is, beyond its active tab: the session file lists every tab.
+# URLs lose their query and fragment so a tab on another view of the same page
+# still counts as that tab.
+tabs() { # [session file]
+  local src=${1:-$(session_file)}
+  [[ -n $src ]] || die "no Firefox session file found"
+  session_py tabs "$src"
+}
+
+# Omarchy closes windows one by one on the way down, and Firefox then counts all
+# but the last as closed and brings back that one alone. `exit` avoids it, but
+# only the menu rows go through `exit`: the updater's reboot prompt and
+# `omarchy system reboot` do not. So before Firefox starts, move those windows
+# back to the open set in sessionstore.jsonlz4, the file it will read.
+repair() { # [session file]
+  local src=${1:-}
+  [[ -n $src ]] || src=$({ find "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox" -maxdepth 2 \
+    -name sessionstore.jsonlz4 -printf '%T@\t%p\n' 2>/dev/null || true; } | sort -rn | head -1 | cut -f2)
+  [[ -n $src ]] || { echo 0; return; }
+  session_py repair "$src"
 }
 
 # Ghostty runs every window in one process, so the terminal can only be told
@@ -126,6 +171,18 @@ snapshot() { # [clients json]
   mkdir -p "$STATE"
   compose <(echo "$all") <(echo "$session") "$(terminal_address "$all")" "$prior" > "$SNAPSHOT.tmp"
   mv "$SNAPSHOT.tmp" "$SNAPSHOT"
+}
+
+# A shutdown that skipped `exit` took no snapshot, so one is taken on a timer
+# too. Not with Firefox closed (that would record no windows), and not while a
+# login restore is still placing them.
+autosnapshot() {
+  local all; all=$(clients)
+  jq -e 'any(.[]; .class == "firefox")' <<<"$all" >/dev/null || return 0
+  mkdir -p "$STATE"
+  exec 9>"$STATE/restore.lock"
+  flock -n 9 || return 0
+  snapshot "$all"
 }
 
 # A window goes to the saved spot it shares the most tabs with. Anything
@@ -206,11 +263,19 @@ apply() { # <plan json>
 restore() {
   # Hyprland can fire its start event again; a running Firefox means we already ran.
   pgrep -x 'firefox(-bin)?' >/dev/null && exit 0
-  local before want now prev='' term='' planned i started
+  local before want now prev='' term='' planned i started repaired
+  mkdir -p "$STATE"
+  # Held until this run ends; the launched apps must not inherit it.
+  exec 9>"$STATE/restore.lock"
+  flock 9
+  # A profile that has never run has no session file to copy yet.
+  ( backup ) 2>/dev/null || true
+  # Whatever is wrong with the session file, Firefox still has to open.
+  repaired=$(repair 2>&1) || repaired="failed: $repaired"
   started=$(date +%s)
   before=$(clients | jq -c 'map(.address)')
-  omarchy-launch-browser &
-  omarchy-launch-terminal-herdr &
+  omarchy-launch-browser 9>&- &
+  omarchy-launch-terminal-herdr 9>&- &
   [[ -r $SNAPSHOT ]] || exit 0
 
   # Restored windows open as "Mozilla Firefox" and get their titles a moment
@@ -234,6 +299,7 @@ restore() {
   # Nobody watches a login: keep what this run saw for the boot that comes up wrong.
   {
     date -Is
+    echo "windows reopened from the shutdown: $repaired"
     echo "waited ${i}s for titles: $now"
     echo "plan: $(jq -c . <<<"$planned")"
     echo "result: $(clients | jq -c --argjson p "$planned" '[.[] | select(.address as $a | $p | any(.address == $a)) | {address, workspace: .workspace.name, x: .at[0], y: .at[1], width: .size[0]}]')"
@@ -293,10 +359,12 @@ case ${1:-} in
   quit) quit ;;
   restore) restore ;;
   snapshot) snapshot ;;
+  autosnapshot) autosnapshot ;;
+  repair) repair "${@:2}" ;;
   place) place ;;
   plan) [[ $# -ge 3 ]] || die "usage: firefox-session plan <snapshot> <clients> [terminal-address] [tabs]"; plan "${@:2}" ;;
   compose) [[ $# -ge 3 ]] || die "usage: firefox-session compose <clients> <tabs> [terminal-address]"; compose "${@:2:3}" ;;
   tabs) tabs "${@:2}" ;;
   backup) backup ;;
-  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|quit|restore|place|snapshot|plan|compose|tabs|backup>" ;;
+  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|quit|restore|place|snapshot|autosnapshot|repair|plan|compose|tabs|backup>" ;;
 esac

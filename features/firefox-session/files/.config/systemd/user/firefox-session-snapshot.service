@@ -1,0 +1,6 @@
+[Unit]
+Description=Record where the Firefox windows and the herdr terminal sit
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/firefox-session autosnapshot

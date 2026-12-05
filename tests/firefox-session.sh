@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Behavior of features/firefox-session/files/.local/bin/firefox-session that needs
-# no compositor: `plan` (snapshot + window list + tabs -> placements), `compose`, `tabs` and `backup`, against
+# no compositor: `plan` (snapshot + window list + tabs -> placements), `compose`, `tabs`, `repair`, `backup` and
+# `autosnapshot` (hyprctl stubbed), against
 # fixture JSON and a throwaway HOME. exit and restore drive Hyprland and Firefox, so
 # they are checked by an actual reboot.
 set -uo pipefail
@@ -151,6 +152,39 @@ check "tabs lists each window's active title and tab urls" is "$("$script" tabs 
 echo junk > "$tmp/junk.jsonlz4"
 check "tabs rejects a file that is not a session" bash -c '! "$0" tabs "$1" 2>/dev/null' "$script" "$tmp/junk.jsonlz4"
 
+echo "== repair"
+mozlz4() { # <file> <json>
+  python3 - "$@" <<'EOF'
+import sys
+body = sys.argv[2].encode()
+n, ext = len(body) - 15, b""
+while n >= 255: ext += b"\xff"; n -= 255
+open(sys.argv[1], "wb").write(b"mozLz40\0" + len(body).to_bytes(4, "little") + b"\xf0" + ext + bytes([n]) + body)
+EOF
+}
+w() { # <title> [closedAt]
+  jq -cn --arg t "$1" --arg c "${2:-}" '{selected: 1, tabs: [{index: 1, entries: [{url: "https://\($t).example/", title: $t}]}]}
+    + (if $c == "" then {} else {closedAt: ($c | tonumber), closedId: 7} end)'
+}
+titles() { "$script" tabs "$1" | jq -c 'map(.title)'; }
+# Shut down window by window: x was last, a and b went in the two seconds before it.
+mozlz4 "$tmp/unclean.jsonlz4" "$(jq -cn --argjson x "$(w x)" --argjson a "$(w a 999500)" --argjson b "$(w b 998000)" --argjson old "$(w old 500000)" \
+  '{session: {lastUpdate: 1000000}, windows: [$x], _closedWindows: [$a, $b, $old]}')"
+"$script" repair "$tmp/unclean.jsonlz4" > "$tmp/repair.out"
+check "windows closed in the last seconds are open again, oldest first" is "$(titles "$tmp/unclean.jsonlz4")" '["x","b","a"]'
+check "repair says how many it reopened" is "$(cat "$tmp/repair.out")" 2
+cp "$tmp/unclean.jsonlz4" "$tmp/repaired.jsonlz4"
+"$script" repair "$tmp/unclean.jsonlz4" > /dev/null
+check "a window closed long before stays closed, and a second repair changes nothing" cmp -s "$tmp/unclean.jsonlz4" "$tmp/repaired.jsonlz4"
+mozlz4 "$tmp/edge.jsonlz4" "$(jq -cn --argjson x "$(w x)" --argjson a "$(w a 994000)" '{session: {lastUpdate: 1000000}, windows: [$x], _closedWindows: [$a]}')"
+"$script" repair "$tmp/edge.jsonlz4" > /dev/null
+check "a window closed 6 seconds before the end stays closed" is "$(titles "$tmp/edge.jsonlz4")" '["x"]'
+mozlz4 "$tmp/clean.jsonlz4" "$(jq -cn --argjson x "$(w x)" --argjson y "$(w y)" '{session: {lastUpdate: 1000000}, windows: [$x, $y]}')"
+cp "$tmp/clean.jsonlz4" "$tmp/clean.orig"
+check "a clean quit reopens nothing" is "$("$script" repair "$tmp/clean.jsonlz4")" 0
+check "and its file is left untouched" cmp -s "$tmp/clean.jsonlz4" "$tmp/clean.orig"
+check "repair rejects a file that is not a session" bash -c '! "$0" repair "$1" 2>/dev/null' "$script" "$tmp/junk.jsonlz4"
+
 echo "== backup"
 export HOME=$tmp/home XDG_STATE_HOME=$tmp/home/.local/state
 profile=$HOME/.config/mozilla/firefox/abc.default-release
@@ -186,5 +220,23 @@ check "the newest 3 are kept however old" is "$(count)" 3
 
 rm -rf "$HOME/.config/mozilla"
 check "no profile fails loudly" bash -c '! "$0" backup 2>/dev/null' "$script"
+check "repair with no session file is not an error" is "$("$script" repair)" 0
+
+echo "== autosnapshot"
+state=$XDG_STATE_HOME/firefox-session
+mkdir -p "$tmp/bin" "$state"
+printf '#!/bin/bash\ncat "$STUB_CLIENTS"\n' > "$tmp/bin/hyprctl"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/pgrep"
+chmod +x "$tmp/bin"/*
+export PATH=$tmp/bin:$PATH STUB_CLIENTS=$tmp/clients.json
+echo '{"firefox":["kept"]}' > "$state/snapshot.json"
+win 0xe com.mitchellh.ghostty "shell" | clients
+"$script" autosnapshot
+check "no Firefox window: the snapshot is kept" is "$(jq -c .firefox "$state/snapshot.json")" '["kept"]'
+win 0xa firefox "Home / X — Mozilla Firefox" | clients
+flock "$state/restore.lock" "$script" autosnapshot
+check "a restore in progress: the snapshot is kept" is "$(jq -c .firefox "$state/snapshot.json")" '["kept"]'
+"$script" autosnapshot
+check "otherwise the open windows are recorded" is "$(jq -c '.firefox | map(.title)' "$state/snapshot.json")" '["Home / X"]'
 
 exit $fail

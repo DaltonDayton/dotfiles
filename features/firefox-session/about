@@ -1,1 +1,1 @@
-Desktop only: menu reboot/shutdown/logout keep every Firefox window, login reopens Firefox and herdr where they were, hourly session backups
+Desktop only: every Firefox window survives a reboot, shutdown or logout (menu or not), login reopens Firefox and herdr where they were, hourly session backups
