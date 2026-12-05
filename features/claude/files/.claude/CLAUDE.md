@@ -141,6 +141,8 @@ Default, adjust per project:
 
 **Wait for my go:** any step that needs something from me at a specific moment: do X, watch or listen for Y, or a negative like "don't touch the mouse". Say what will happen and what I need to do, then wait for my reply before running it (you: "listen for this audio", me: "ok go", then the action). A warning in the same message as the action is not notice, and an approved plan that lists the step is not the go. This is about timing: I need to be ready.
 
+**Check the chat:** when a message starts a task unrelated to what this chat has been working on, ask whether it was meant for this chat before acting on it. One line, then wait. I run several chats and sometimes type into the wrong one; a stray topic eats context and muddles the history.
+
 ---
 
 ## 12. Omarchy machines
