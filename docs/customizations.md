@@ -30,7 +30,7 @@ stock, where that matters for a review:
 - **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).
 - **nvim**: personal Neovim config, Omarchy's LazyVim moved aside.
 - **openrgb**: replays the "default" profile at login.
-- **restore-after-reconnect**: a 5 s sampling timer plus handlers on monitor removed / added. Samples every window while all monitors are present; when one drops and returns within a minute, puts each of its windows back on its workspace, floats at their position and size (the bottom monitor drops for a second on every wake).
+- **restore-after-reconnect**: a 5 s sampling timer plus handlers on monitor removed / added. Samples every window while all monitors are present; when one drops and returns within a minute, puts each of its windows back on its workspace, floats at their position and size, sends a workspace left on the other monitor home and returns each monitor to the workspace it showed (the bottom monitor drops for a second on every wake).
 - **special-workspaces**: binds SUPER+ALT+O (Obsidian), SUPER+ALT+B (Playwright), SUPER+SHIFT+ALT+O.
 - **ssh-pve**: SSH host entry for pve over Tailscale.
 - **unity**: Unity Editor opaque, Neovim as script editor.

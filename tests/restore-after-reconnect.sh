@@ -25,6 +25,20 @@ end
 -- they stand, hand back the controls.
 local function world(windows)
   local handlers, timers, now, log = {}, {}, 0, {}
+  -- Which monitor a workspace is on (11 and up belong to DP-3 unless moved), and
+  -- which workspace each monitor shows.
+  local h = { log = log, on = {}, view = { ["DP-2"] = 1, ["DP-3"] = 11 }, focused = nil }
+  local function monitor_of(id) return h.on[id] or (id > 10 and "DP-3" or "DP-2") end
+  local function monitor(name)
+    return {
+      name = name,
+      active_workspace = { id = h.view[name] },
+      set_workspace = function(_, id)
+        log[#log + 1] = "view " .. name .. " " .. id
+        h.view[name] = tonumber(id)
+      end,
+    }
+  end
   local function target(a)
     for _, w in ipairs(windows) do
       if "address:" .. w.address == a.window then return w end
@@ -34,12 +48,26 @@ local function world(windows)
     on = function(ev, fn) handlers[ev] = fn end,
     timer = function(fn, opts) timers[#timers + 1] = { fn = fn, at = now + opts.timeout } end,
     get_windows = function() return windows end,
+    get_active_window = function() return h.focused end,
+    get_monitors = function() return { monitor("DP-2"), monitor("DP-3") } end,
+    get_monitor = monitor,
+    get_workspace = function(id) return { id = id, monitor = { name = monitor_of(id) } } end,
     dsp = { window = {
       move = function(a) return { op = "move", a = a } end,
       resize = function(a) return { op = "resize", a = a } end,
       float = function(a) return { op = "float", a = a } end,
-    } },
+    }, workspace = {
+      move = function(a) return { op = "home", a = a } end,
+    }, focus = function(a) return { op = "focus", a = a } end },
     dispatch = function(d)
+      if d.op == "home" then
+        log[#log + 1] = "home " .. d.a.workspace .. " " .. d.a.monitor
+        h.on[tonumber(d.a.workspace)] = d.a.monitor
+        return
+      elseif d.op == "focus" then
+        log[#log + 1] = "focus " .. d.a.window
+        return
+      end
       local w = target(d.a)
       log[#log + 1] = d.op .. " " .. d.a.window
       if d.op == "float" then w.floating = d.a.action == "on"
@@ -49,11 +77,8 @@ local function world(windows)
     end,
   }
   dofile(feature)
-  local h = {
-    log = log,
-    remove = function(m) handlers["monitor.removed"](m) end,
-    add = function(m) handlers["monitor.added"](m) end,
-  }
+  h.remove = function(m) handlers["monitor.removed"](m) end
+  h.add = function(m) handlers["monitor.added"](m) end
   function h.advance(ms)
     local till = now + ms
     while true do
@@ -160,6 +185,25 @@ do
   h.advance(1500); h.add(DP3); h.advance(5000)
   check("special workspace window skipped", not touched(h.log, "0x1"))
   check("fullscreen window keeps its geometry", not touched(h.log, "0x2"))
+end
+
+-- --- a workspace left on the other monitor, which now shows it ----------------
+do
+  local game = win("0x1", "game", "Game", DP3, 16, true, 0, 1440, 3440, 1440)
+  game.fullscreen = 2
+  local term = win("0x2", "ghostty", "shell", DP2, 1, false, 12, 38, 1700, 1390)
+  local h = world({ game, term })
+  h.focused = term; h.advance(5000)
+  h.remove(DP3); h.on[16] = "DP-2"; h.view["DP-2"] = 16; h.advance(1500)
+  h.focused = game -- shown again, it took the focus
+  h.add(DP3); h.advance(1000)
+  check("a workspace left behind goes back to its monitor", h.on[16] == "DP-3")
+  check("the other monitor shows what it showed before", h.view["DP-2"] == 1)
+  check("the bottom monitor's view is left alone", h.view["DP-3"] == 11)
+  check("focus returns to the window that had it", h.log[#h.log] == "focus address:0x2")
+  local before = #h.log
+  h.advance(5000)
+  check("nothing more once everything is home", #h.log == before)
 end
 
 -- --- a monitor that stays away -----------------------------------------------

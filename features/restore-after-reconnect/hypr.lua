@@ -3,8 +3,11 @@
 -- screen-off. Its workspaces fold onto the other monitor and come back, but the
 -- windows don't always: X11 apps resize to the whole monitor, re-create their
 -- window on whatever workspace is active, or land a monitor-width off-screen,
--- and floats drift a pixel per round trip. Rather than a rule per app, record
--- every window on the monitor as it goes and put them back once it has returned.
+-- and floats drift a pixel per round trip. A workspace can stay behind too:
+-- Omarchy sends home only those holding a window as the monitor arrives, and an
+-- app that hid its window for the drop shows it a moment later. Rather than a
+-- rule per app, record every window on the monitor as it goes and put them back
+-- once it has returned, their workspaces and what each monitor showed with them.
 --
 -- Hyprland has no event that fires before a monitor's workspaces are moved
 -- (monitor.removed comes at the end of the teardown) and none for a float being
@@ -15,11 +18,15 @@
 local SAMPLE = 5000
 local RESTORE_AT = { 1000, 3000 }
 local EXPIRE = 60000 -- a long unplug must not yank windows back later
-local latest = {} -- every window, as of the last sample
+local latest = { views = {} } -- every window and each monitor's workspace, as of the last sample
 local held = {} -- monitor name -> its windows, while it is away or being restored
 
 local function record()
-  local saved = {}
+  local focused = hl.get_active_window()
+  local saved = { views = {}, focus = focused and focused.address }
+  for _, m in ipairs(hl.get_monitors()) do
+    if m.active_workspace then saved.views[m.name] = m.active_workspace.id end
+  end
   for _, w in ipairs(hl.get_windows()) do
     local ws = w.workspace
     if w.mapped and ws and not ws.special and w.monitor then
@@ -51,13 +58,18 @@ local function find(entry, known, open)
 end
 
 local function restore(saved)
-  local open = hl.get_windows()
+  local open, moved = hl.get_windows(), false
   for _, entry in ipairs(saved) do
     local w, g = find(entry, saved.known, open), entry.geometry
     if w then
       local target = "address:" .. w.address
       if not w.workspace or w.workspace.id ~= entry.workspace then
         hl.dispatch(hl.dsp.window.move({ workspace = tostring(entry.workspace), follow = false, window = target }))
+      end
+      local ws = hl.get_workspace(entry.workspace)
+      if ws and ws.monitor and ws.monitor.name ~= saved.monitor then
+        hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(entry.workspace), monitor = saved.monitor }))
+        moved = true
       end
       if g and not w.floating then
         hl.dispatch(hl.dsp.window.float({ action = "on", window = target }))
@@ -70,6 +82,19 @@ local function restore(saved)
       end
     end
   end
+  -- A monitor that was showing a workspace now sent home fills the gap with
+  -- anything, so each goes back to what it showed, and the focus to the window
+  -- that had it: an app showing its window again takes it.
+  if not moved then return end
+  for name, id in pairs(saved.views) do
+    local m = hl.get_monitor(name)
+    if m and m.active_workspace and m.active_workspace.id ~= id and hl.get_workspace(id) then
+      m:set_workspace(tostring(id))
+    end
+  end
+  for _, w in ipairs(open) do
+    if w.address == saved.focus then hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address })) end
+  end
 end
 
 local function sample()
@@ -80,7 +105,8 @@ hl.timer(sample, { type = "oneshot", timeout = SAMPLE })
 
 hl.on("monitor.removed", function(monitor)
   if not monitor then return end
-  local name, saved = monitor.name, { known = {} }
+  local name = monitor.name
+  local saved = { known = {}, monitor = name, views = latest.views, focus = latest.focus }
   for _, entry in ipairs(latest) do
     saved.known[entry.address] = true
     if entry.monitor == name then saved[#saved + 1] = entry end
