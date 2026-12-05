@@ -5,7 +5,7 @@ features are the first section; the rest is what the repo cannot own yet, kept
 here so an Omarchy update can be checked against it. Review workflow and the
 automatic checks: `./omarchy-review` (README).
 
-Reviewed against omarchy 4.5.0-3 on 2026-11-18 (desktop); attention items worked through on 18 and 19 November. Nothing open. The full audit that
+Reviewed against omarchy 4.6.0-1 on 2026-12-04 (desktop); the 4.5.0-3 attention items were worked through on 18 and 19 November. Open: the hyprchroma trial resets the GTK icon theme that 4.6 now sets itself. The full audit that
 seeded this file is `~/Documents/omarchy-config-report.html`.
 
 ## Dotfiles features (desktop profile)
@@ -26,7 +26,7 @@ stock, where that matters for a review:
 - **hypr-tweaks**: binds SUPER+CTRL+ALT+arrows (move), SUPER+CTRL+arrows (resize 25px, repeating; Left/Right override stock group focus), SUPER+U (focus other monitor), SUPER+R (every monitor back to its workspace 1), F9 hold (dictation). Pins `dwindle.force_split 0`, `input.touchpad.natural_scroll true`, `misc.focus_on_activate false`, `cursor.warp_on_change_workspace 0`. Rules: Steam tiled, Firefox opaque on YouTube. Handlers: recentre off-screen floats, pull floats home after monitor reconnect.
 - **local-wallpapers**: wallpapers that live on this device only (`~/.config/omarchy/backgrounds/.local`, 65 files tagged per theme in a manifest) behind two Appearance rows, Local Backgrounds and All Local Backgrounds, via `omarchy-bg-local` and two rows `setup` writes into the shared menu extension file (`menu_set`). Replaced the theme-tweaks toolkit on 2026-11-19.
 - **idle-inhibit-audio**: no idle lock while audio plays.
-- **monitors-desktop**: stacked 3440x1440 ultrawides, scale 1 (snapshot of `monitors.lua`).
+- **monitors-desktop**: stacked 3440x1440 ultrawides, scale 1 (snapshot of `monitors.lua`); the display panel's saved choices are switched off, so the file alone sets the monitors.
 - **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).
 - **nvim**: personal Neovim config, Omarchy's LazyVim moved aside.
 - **openrgb**: replays the "default" profile at login.
@@ -69,7 +69,7 @@ Config under `~`:
 - `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`: installer lines (uv `env`, Unity CLI PATH).
 - `~/.config/wireplumber/wireplumber.conf.d/`: `bluetooth-a2dp-autoconnect.conf`, `kef-lsx-no-suspend.conf` (KEF LSX II LT firmware stops on suspend).
 - `~/.config/omarchy/branding/about.txt`, `screensaver.txt`.
-- `~/.XCompose`, Nautilus prefs (icon view, bookmarks, SMB the NAS), scheme handlers from installers (claude-cli, curseforge, unityhub, superwhisper).
+- `~/.XCompose`, GTK bookmarks (Downloads, Projects, Pictures, Videos, the 4TB disk; Folio shows them as pinned folders), leftover Nautilus dconf prefs (Nautilus left with 4.6), scheme handlers from installers (claude-cli, curseforge, unityhub, superwhisper).
 - Desktop files: Blender tarball (`~/software`, `~/.local/bin/blender`), Unity Hub/Editor, 6 Steam shortcuts.
 
 System (`/etc`, services):
