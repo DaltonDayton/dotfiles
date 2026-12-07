@@ -1,1 +1,2 @@
 [[ $(stat -c %a ~/.ssh) == 700 ]] || run chmod 700 ~/.ssh
+[[ -f ~/.ssh/pve.local ]] || say "note: no ~/.ssh/pve.local; add: HostName <pve's Tailscale address>"

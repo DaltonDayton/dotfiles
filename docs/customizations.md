@@ -27,12 +27,12 @@ stock, where that matters for a review:
 - **local-wallpapers**: wallpapers that live on this device only (`~/.config/omarchy/backgrounds/.local`, 65 files tagged per theme in a manifest) behind two Appearance rows, Local Backgrounds and All Local Backgrounds, via `omarchy-bg-local` and two rows `setup` writes into the shared menu extension file (`menu_set`). Replaced the theme-tweaks toolkit on 2026-11-19.
 - **idle-inhibit-audio**: no idle lock while audio plays.
 - **monitors-desktop**: stacked 3440x1440 ultrawides, scale 1 (snapshot of `monitors.lua`); the display panel's saved choices are switched off, so the file alone sets the monitors.
-- **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`).
+- **nightlight-sunset**: hyprsunset at sunset/sunrise (snapshot of `hyprsunset.conf`); coordinates from the hand-made `~/.config/nightlight/location`.
 - **nvim**: personal Neovim config, Omarchy's LazyVim moved aside.
 - **openrgb**: replays the "default" profile at login.
 - **restore-after-reconnect**: a 5 s sampling timer plus handlers on monitor removed / added. Samples every window while all monitors are present; when one drops and returns within a minute, puts each of its windows back on its workspace, floats at their position and size, sends a workspace left on the other monitor home and returns each monitor to the workspace it showed (the bottom monitor drops for a second on every wake).
 - **special-workspaces**: binds SUPER+ALT+O (Obsidian), SUPER+ALT+B (Playwright), SUPER+SHIFT+ALT+O.
-- **ssh-pve**: SSH host entry for pve over Tailscale.
+- **ssh-pve**: SSH host entry for pve over Tailscale; the address comes from the hand-made `~/.ssh/pve.local`.
 - **unity**: Unity Editor opaque, Neovim as script editor.
 - **unreal**: Unreal/Blender window rules, 10 GB NVIDIA shader cache, nvim-ue.
 - **voxtype**: Claude Haiku cleanup, vocabulary, large-v3-turbo (snapshot of voxtype `config.toml`).
@@ -47,13 +47,13 @@ Snapshots (`features/*/upstream`, 3-way merged by `omarchy-diff`): `starship.tom
 Omarchy knows about these; a reinstall would not. `omarchy-review` diffs the
 shell.json keys every run.
 
-- **Bar** (`omarchy bar set`, Appearance menu, tray right-click): background `glassy`; `bitr0t.system-monitor` widget on the left (chip mode instrument; cpu, memory, k10temp Tctl); elsewhen cities Salt Lake City, Sao Paulo, London, Dubai, Tokyo, 24h; power `showPercentage`; tray pins steam, discord, NordVPN, wine TSM; `omarchy.tailscale` widget (Tailscale installer); `superwhisper.panel` in tray (Superwhisper installer); dock reduced to `visibility: hidden` (the 4.6 migration default).
+- **Bar** (`omarchy bar set`, Appearance menu, tray right-click): background `glassy`; `bitr0t.system-monitor` widget on the left (chip mode instrument; cpu, memory, k10temp Tctl); elsewhen with five cities, 24h; power `showPercentage`; tray pins steam, discord, NordVPN, wine TSM; `omarchy.tailscale` widget (Tailscale installer); `superwhisper.panel` in tray (Superwhisper installer); dock reduced to `visibility: hidden` (the 4.6 migration default).
 - **Plugins** (`omarchy plugin add`, unsandboxed): `bitr0t.system-monitor` (rmacy/omarchy-system-monitor v1.2.2), `superwhisper-panel`.
 - **Themes** (`omarchy theme install`): amekoji, aura, bauhaus, crimson, crimson-gold, dracula, dreamwave, florida-man, lavender, sakura, sakura-mochi, sakurazuki, snow_black. Current: stock catppuccin.
 - **Fonts**: CaskaydiaMono (font feature), ttf-firacode-nerd also installed from the font menu.
 - **Defaults**: agent claude (basics), dictation superwhisper (stock), browser Firefox for http/https/html (stock is Chromium), terminal ghostty (ghostty feature; `omarchy default terminal` writes `~/.config/xdg-terminals.list`).
 - **Wallpapers for stock catppuccin**: 11 files plus one symlink in `~/.config/omarchy/backgrounds/catppuccin/` (the per-theme user folder Install > Style > Background opens). Moved out of the catppuccin_custom fork, removed 2026-11-19.
-- **Weather**: Clinton, UT.
+- **Weather**: set to the home town.
 - **DNS** (`omarchy dns`): AdGuard on pve, Quad9 fallback. Writes `resolved.conf` and `20-omarchy-dns.conf`.
 - **Installers**: Steam, Battle.net (umu, `~/Games/battlenet`), Heroic, Minecraft, Tailscale (+ `tailscaled`, `omarchy-tailscale-receive`), NordVPN (`nordvpnd`), Windows VM, Tailscale admin webapp, owe wallpaper engine (`owed.service`, `theme-set.d/10-owe-sync`).
 - **Hooks**: `theme-set.d/10-owe-sync` (owe).

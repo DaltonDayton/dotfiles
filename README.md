@@ -87,6 +87,9 @@ the repo does not own, with the version it was last reviewed against.
 ## By hand
 
 - **Git signing:** `~/.config/git/config.local` with `user.signingkey` and `commit.gpgsign`.
+- **Location and pve address:** `~/.config/nightlight/location` with one line `<lat> <lon>` for
+  `nightlight-sunset`, and `~/.ssh/pve.local` with `HostName <pve's Tailscale address>` for `ssh-pve`.
+  Both stay out of the repo.
 - **Dictation:** `omarchy voxtype install`, then `sudo voxtype setup gpu --enable` (Omarchy's install
   tries this but ignores a failure). The `voxtype` feature owns the config (large-v3-turbo, which the
   desktop's `yt-transcript` shares, plus LLM cleanup), so don't use `omarchy voxtype model`.
