@@ -1,2 +1,3 @@
+[[ -f ~/.config/nightlight/location ]] || say "note: no ~/.config/nightlight/location; add one line: <lat> <lon>"
 # Run now rather than waiting for the next login.
 (( CHANGED )) && run nightlight-auto

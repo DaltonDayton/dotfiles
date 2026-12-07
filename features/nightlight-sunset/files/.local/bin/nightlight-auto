@@ -8,6 +8,9 @@ one-shot systemd user timer for the next transition. Run once at login from
 autostart.lua; every run re-arms the next one. Manual toggles in between are
 left alone until the next sunrise/sunset.
 
+Where you are comes from ~/.config/nightlight/location: one line, "<lat> <lon>"
+in decimal degrees. It is per machine and stays out of the repo.
+
     nightlight-auto          apply now and schedule the next transition
     nightlight-auto --dry    print what it would do, touch nothing
 """
@@ -17,10 +20,9 @@ import subprocess
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
-# Clinton, UT
-LAT = 41.14
-LON = -112.05
+LOCATION = Path.home() / ".config/nightlight/location"
 
 # Keep in sync with omarchy-toggle-nightlight and the shell's nightlight service.
 NIGHT_TEMP = 4000
@@ -28,6 +30,14 @@ DAY_TEMP = 6500
 
 UNIT_PREFIX = "nightlight-auto-"
 J2000 = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
+
+
+def load_location(path: Path) -> tuple[float, float]:
+    try:
+        lat, lon = map(float, path.read_text().split())
+    except (OSError, ValueError) as e:
+        sys.exit(f"{path}: expected one line, \"<lat> <lon>\" ({e})")
+    return lat, lon
 
 
 def sun_times(day: date, lat: float, lon: float, tz) -> tuple[datetime, datetime]:
@@ -106,7 +116,7 @@ def schedule(when: datetime) -> None:
 def main() -> None:
     dry = "--dry" in sys.argv[1:]
     now = datetime.now().astimezone()
-    night, nxt = decide(now, LAT, LON)
+    night, nxt = decide(now, *load_location(LOCATION))
     state = "on" if night else "off"
     print(f"night light {state}; next transition {nxt:%Y-%m-%d %H:%M %Z}")
     if dry:
