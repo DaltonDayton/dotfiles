@@ -30,7 +30,7 @@ dump() { HOME=$tmp XDG_STATE_HOME=$tmp/state XDG_DATA_HOME=$tmp/data XDG_CACHE_H
 theme() { dump config.theme plugins; }   # the staged theme's plugin specs
 q() { jq -r "$1" <<<"$out"; }
 
-aether='["bjarneo/aether.nvim","v3","aether"]'
+aether='["omacom/aether.nvim","v3","aether"]'
 
 echo "== a theme naming the original repo, on another branch"
 cat > "$spec" <<'L'
@@ -56,6 +56,13 @@ L
 out=$(theme)
 check "same single aether"                 is "$(q '.[0] | [.["1"], .branch, .name] | tojson')" "$aether"
 check "its colors untouched"               is "$(q '.[0].opts.colors | to_entries | sort_by(.key) | from_entries | tojson')" '{"bg":"#aa0000","dark_bg":"#bb0000","muted":"#dd0000","selection":"#cc0000"}'
+sed -i 's/selection = "#cc0000"/selection_foreground = "#FFFFFF", selection_background = "#ffffff"/' "$spec"
+out=$(theme)
+check "selection text the color of its background becomes the theme background" \
+  is "$(q '.[0].opts.colors | [.selection_foreground, .selection_background] | tojson')" '["#aa0000","#ffffff"]'
+sed -i 's/selection_foreground = "#FFFFFF"/selection_foreground = "#123456"/' "$spec"
+out=$(theme)
+check "readable selection colors are left alone" is "$(q '.[0].opts.colors.selection_foreground')" "#123456"
 out=$(dump plugins.colorscheme)
 check "catalogue holds aether once"        is "$(q '[.[] | select(.name == "aether")] | length')" 1
 check "and it is the active, eager one"    is "$(q '.[] | select(.name == "aether") | .lazy')" false

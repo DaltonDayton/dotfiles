@@ -31,9 +31,9 @@ local SPEC = CURRENT .. "/theme/neovim.lua"
 local FALLBACK = "habamax"
 
 -- The one aether every theme runs on. Specs name it by more than one repo and
--- branch (the original, Omarchy's fork), but only one copy can be installed:
+-- branch (the original, Omarchy's fork, which stock's template targets), but only one copy can be installed:
 -- they all provide `require("aether")`, and lazy keeps one plugin per name.
-M.AETHER = { "bjarneo/aether.nvim", branch = "v3", name = "aether" }
+M.AETHER = { "omacom/aether.nvim", branch = "v3", name = "aether" }
 
 local function is_aether(url)
   return type(url) == "string" and url:match("/aether%.nvim$") ~= nil
@@ -43,6 +43,14 @@ end
 local function use_one_aether(entry)
   if is_aether(entry[1]) then
     entry[1], entry.branch, entry.name = M.AETHER[1], M.AETHER.branch, M.AETHER.name
+    -- A theme that defines no selection colors gets its foreground for both
+    -- from Omarchy, and aether paints the selection as given: text the color
+    -- of its own background. Seen in crimson and dreamwave.
+    local c = type(entry.opts) == "table" and entry.opts.colors
+    if type(c) == "table" and c.selection_foreground and c.selection_background and c.bg
+      and c.selection_foreground:lower() == c.selection_background:lower() then
+      c.selection_foreground = c.bg
+    end
   end
   for i, dep in ipairs(type(entry.dependencies) == "table" and entry.dependencies or {}) do
     if is_aether(type(dep) == "table" and dep[1] or dep) then
