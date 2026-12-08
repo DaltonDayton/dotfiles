@@ -30,11 +30,12 @@ o.window({ class = "^steam_app_battlenet$" }, { focus_on_activate = false })
 -- stays on-screen. The slot's workspace id depends on which monitors are connected,
 -- and at login this file loads before the bottom one is, so a window rule would
 -- carry the wrong id: work it out when the window opens.
--- Its GxMaximize asks X11 for (0,0); Hyprland lays XWayland monitors
--- in a row and converts that relative to the window's current monitor, so on the
--- lower of two stacked monitors the window lands one monitor-width off the left
--- edge. The request arrives after mapping (and again on display changes), so a
--- static move rule doesn't hold: watch the position for a while after it opens.
+-- As a plain window its GxMaximize asks X11 for (0,0), on regaining focus among
+-- other times; Hyprland lays XWayland monitors in a row and converts that relative
+-- to the window's current monitor, so on the lower of two stacked monitors the
+-- window lands one monitor-width off the left edge. Hyprland ignores such requests
+-- for a fullscreen window, and WoW never asks for fullscreen itself: make it
+-- fullscreen as it opens, and watch the position for as long as it is open.
 local function bottom_monitor()
   local bottom
   for _, m in ipairs(hl.get_monitors()) do
@@ -51,12 +52,11 @@ local function send_wow_to_games(window)
   local games = bottom_monitor()
   if not games then return end
   local id = o.workspaces.workspace_id(games, 6)
-  hl.dispatch(hl.dsp.window.move({
-    workspace = tostring(id), follow = not launched[window.address], window = "address:" .. window.address,
-  }))
+  local target = "address:" .. window.address
+  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = not launched[window.address], window = target }))
+  hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = target }))
   launched[window.address] = true
 end
-hl.on("window.destroy", function(window) launched[window.address] = nil end)
 local function keep_wow_on_screen(window)
   local m = window.monitor
   if not m or not window.mapped or window.title ~= "World of Warcraft" then return end
@@ -64,19 +64,36 @@ local function keep_wow_on_screen(window)
     hl.dispatch(hl.dsp.window.move({ x = m.x, y = m.y, window = "address:" .. window.address }))
   end
 end
-hl.on("window.open", function(window)
+-- One watch per window; a newer open of the same address replaces it.
+local watches = {}
+local function start_watch(window, sent)
   if window.class ~= "steam_app_battlenet" then return end
-  local sent = false
+  local watch = { sent = sent }
+  watches[window.address] = watch
   local function check(left)
+    if watches[window.address] ~= watch then return end
     -- The title can arrive after the window maps.
-    if not sent and window.title == "World of Warcraft" then
-      sent = true
+    if not watch.sent and window.title == "World of Warcraft" then
+      watch.sent = true
       send_wow_to_games(window)
     end
     keep_wow_on_screen(window)
-    if left > 0 then
+    -- The prefix's other windows are dropped once they have had time to get a title.
+    if watch.sent or left > 0 then
       hl.timer(function() check(left - 1) end, { type = "oneshot", timeout = 1000 })
+    else
+      watches[window.address] = nil
     end
   end
   check(30)
+end
+hl.on("window.open", function(window) start_watch(window, false) end)
+-- A window open as this file loads is where it should be: only keep it on-screen.
+for _, w in ipairs(hl.get_windows()) do start_watch(w, w.title == "World of Warcraft") end
+hl.on("window.active", function(window)
+  if window and watches[window.address] then keep_wow_on_screen(window) end
+end)
+hl.on("window.destroy", function(window)
+  launched[window.address] = nil
+  watches[window.address] = nil
 end)

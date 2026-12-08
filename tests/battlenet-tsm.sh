@@ -20,6 +20,7 @@ local DP3 = { name = "DP-3", x = 0, y = 1440, width = 3440, scale = 1 }
 local function world(monitors, already)
   local handlers, timers, now, windows = {}, {}, 0, {}
   local h = { monitors = monitors, rules = {}, log = {}, already = already }
+  for _, w in ipairs(already or {}) do windows["address:" .. w.address] = w end
   local function block(monitor)
     for i, m in ipairs(h.monitors) do
       if m.name == monitor.name then return i - 1 end
@@ -40,6 +41,7 @@ local function world(monitors, already)
       move = function(a) return { op = "move", a = a } end,
       resize = function(a) return { op = "resize", a = a } end,
       float = function(a) return { op = "float", a = a } end,
+      fullscreen = function(a) return { op = "fullscreen", a = a } end,
     } },
     dispatch = function(d)
       local w = windows[d.a.window]
@@ -50,7 +52,8 @@ local function world(monitors, already)
         for _, m in ipairs(h.monitors) do
           if block(m) == (w.workspace - 1) // 10 then w.monitor = m end
         end
-      elseif d.op == "move" then w.at = { x = d.a.x, y = d.a.y } end
+      elseif d.op == "move" then w.at = { x = d.a.x, y = d.a.y }
+      elseif d.op == "fullscreen" then w.fullscreen = d.a.action == "set" and 2 or 0 end
     end,
   }
   dofile(feature)
@@ -60,11 +63,14 @@ local function world(monitors, already)
       if handler.ev == "window.open" then handler.fn(w) end
     end
   end
-  function h.destroy(w)
+  local function fire(ev, w)
     for _, handler in ipairs(handlers) do
-      if handler.ev == "window.destroy" then handler.fn(w) end
+      if handler.ev == ev then handler.fn(w) end
     end
   end
+  function h.destroy(w) fire("window.destroy", w) end
+  function h.focus(w) fire("window.active", w) end
+  function h.pending() return #timers end
   function h.advance(ms)
     local till = now + ms
     while true do
@@ -82,7 +88,7 @@ end
 
 local function wow(monitor, workspace, x, y)
   return { address = "0xw", class = "steam_app_battlenet", title = "World of Warcraft", mapped = true,
-    monitor = monitor, workspace = workspace, at = { x = x, y = y } }
+    monitor = monitor, workspace = workspace, at = { x = x, y = y }, fullscreen = 0 }
 end
 
 -- At login the feature loads before the bottom monitor is connected.
@@ -122,6 +128,15 @@ do
 end
 
 do
+  local w = wow(DP3, 12, 0, 1440)
+  local h = world({ DP2, DP3 }, { w })
+  w.at = { x = -3440, y = 1462 }
+  h.advance(1000)
+  check("already open at a reload, it is kept on-screen", w.at.x == 0 and w.at.y == 1440)
+  check("and left on the workspace it was on", w.workspace == 12 and w.fullscreen == 0)
+end
+
+do
   local h = world({ DP2, DP3 })
   local w = wow(DP3, 11, 0, 1440)
   w.title = ""
@@ -141,6 +156,30 @@ do
   check("WoW off the left edge comes back to its monitor", w.at.x == 0 and w.at.y == 1440)
 end
 
+-- WoW asks X11 for (0,0) when it regains focus as a plain window, which lands it
+-- a monitor-width left. Hyprland ignores such requests for a fullscreen window.
+do
+  local h = world({ DP2, DP3 })
+  local w = wow(DP3, 11, 0, 1462)
+  h.open(w)
+  check("WoW is made fullscreen as it opens", w.fullscreen == 2)
+  h.advance(52000)
+  w.fullscreen = 0; w.at = { x = -3440, y = 1462 }
+  h.focus(w)
+  check("off the left edge as it regains focus, it comes straight back", w.at.x == 0 and w.at.y == 1440)
+  w.at = { x = -3440, y = 1462 }
+  h.advance(1000)
+  check("and is still watched long after opening", w.at.x == 0 and w.at.y == 1440)
+  w.fullscreen = 0
+  h.open(w)
+  check("shown again, it is made fullscreen again", w.fullscreen == 2)
+  h.advance(5000)
+  check("with a single watch running", h.pending() == 1)
+  h.destroy(w)
+  h.advance(5000)
+  check("the watch ends when the window closes", h.pending() == 0)
+end
+
 do
   local h = world({ DP2, DP3 })
   local b = { address = "0xb", class = "steam_app_battlenet", title = "Battle.net", mapped = true,
@@ -148,6 +187,9 @@ do
   h.open(b)
   h.advance(30000)
   check("the launcher stays on its own workspace", b.workspace == 14)
+  check("and is not made fullscreen", b.fullscreen == nil)
+  h.advance(5000)
+  check("and is no longer watched", h.pending() == 0)
 end
 
 os.exit(fail)
