@@ -66,7 +66,7 @@ Config under `~`:
 - `~/.config/fontconfig/fonts.conf`: monospace alias bound to CaskaydiaMono so GTK/Qt match the terminals.
 - `~/.config/git/config`: hand `[user]` and `[credential]` blocks beside the basics include. `config.local` (2026-11-18): SSH signing with `~/.ssh/id_ed25519.pub`, `commit.gpgsign`, `tag.gpgsign`, `allowed_signers`. Key registered on GitHub as a signing key ("desktop") the same day.
 - `~/.config/git/ignore`: `**/.claude/settings.local.json`.
-- `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`: installer lines (uv `env`, Unity CLI PATH).
+- `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`: installer lines (the uv installer's `~/.local/bin/env` PATH script, left after its binaries were removed for the packaged uv; Unity CLI PATH).
 - `~/.config/wireplumber/wireplumber.conf.d/`: `bluetooth-a2dp-autoconnect.conf`, `kef-lsx-no-suspend.conf` (KEF LSX II LT firmware stops on suspend).
 - `~/.config/omarchy/branding/about.txt`, `screensaver.txt`.
 - `~/.XCompose`, GTK bookmarks (Downloads, Projects, Pictures, Videos, the 4TB disk; Folio shows them as pinned folders), leftover Nautilus dconf prefs (Nautilus left with 4.6), scheme handlers from installers (claude-cli, curseforge, unityhub, superwhisper).
@@ -82,7 +82,7 @@ System (`/etc`, services):
 - `/etc/udev/rules.d` ASMedia rule (desktop-extras installs it).
 - LUKS header backup for the system disk (taken 2026-11-25): on the NAS, in the admin user's home under `keys/`, outside every share. Nothing on this machine holds a copy. Retake it after changing a passphrase or key slot.
 
-Packages outside any feature: CurseForge, discover-overlay-git, gameconqueror/scanmem, vulkan-tools, uv (standalone), bob, git-lfs, android-tools (+ udev, adbusers), freerdp, yazi, openbsd-netcat, graphify; stock `linux` kernel kept beside linux-omarchy on purpose (decided 2026-11-19): a boot fallback and a way to rule the Omarchy kernel in or out of the hard-reset investigation. Switch with `omarchy kernel set`. Cost: NVIDIA dkms and initramfs build twice per kernel update.
+Packages outside any feature: CurseForge, discover-overlay-git, gameconqueror/scanmem, vulkan-tools, bob, git-lfs, android-tools (+ udev, adbusers), freerdp, yazi, openbsd-netcat, graphify; stock `linux` kernel kept beside linux-omarchy on purpose (decided 2026-11-19): a boot fallback and a way to rule the Omarchy kernel in or out of the hard-reset investigation. Switch with `omarchy kernel set`. Cost: NVIDIA dkms and initramfs build twice per kernel update.
 
 Services: `voxtype.service` disabled 2026-11-18 (was holding 1.5 GB of VRAM beside Superwhisper, the default). The voxtype feature stays for its config and the whisper model yt-transcript reads.
 
