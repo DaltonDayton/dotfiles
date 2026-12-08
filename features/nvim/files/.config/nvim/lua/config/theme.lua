@@ -30,73 +30,19 @@ local SPEC = CURRENT .. "/theme/neovim.lua"
 -- it needs no plugin.
 local FALLBACK = "habamax"
 
--- The one aether every theme runs on. Themes name it three ways (the original
--- repo's main and v2 branches, Omarchy's fork on v3), each with its own palette
--- keys, but only one copy can be installed: they all provide `require("aether")`.
+-- The one aether every theme runs on. Specs name it by more than one repo and
+-- branch (the original, Omarchy's fork), but only one copy can be installed:
+-- they all provide `require("aether")`, and lazy keeps one plugin per name.
 M.AETHER = { "bjarneo/aether.nvim", branch = "v3", name = "aether" }
-
--- Older palette keys, as the v3 names that copy reads. A key the theme already
--- gave under its v3 name is left alone, so a v3 theme passes through untouched,
--- and the old keys stay: a theme's on_highlights callback may read them.
-local OLDER_KEYS = {
-  -- main: base16
-  base00 = { "bg", "dark_bg", "darker_bg" },
-  base01 = { "lighter_bg" },
-  base02 = { "selection" },
-  base03 = { "muted" },
-  base04 = { "dark_fg" },
-  base05 = { "fg" },
-  base06 = { "light_fg" },
-  base07 = { "bright_fg" },
-  base08 = { "red" },
-  base09 = { "orange" },
-  base0A = { "yellow" },
-  base0B = { "green" },
-  base0C = { "cyan" },
-  base0D = { "blue" },
-  base0E = { "purple" },
-  base0F = { "brown" },
-  -- v2
-  bg_dark = { "dark_bg", "darker_bg" },
-  bg_dark1 = { "darker_bg" },
-  bg_highlight = { "lighter_bg", "selection" },
-  comment = { "muted" },
-  fg_dark = { "dark_fg" },
-  special_char = { "brown" },
-}
 
 local function is_aether(url)
   return type(url) == "string" and url:match("/aether%.nvim$") ~= nil
-end
-
-local function translate(colors)
-  local given = vim.deepcopy(colors)
-  -- Sorted, so where two old keys feed one name (bg_dark before bg_dark1) the
-  -- result doesn't depend on table order.
-  local old = vim.tbl_keys(OLDER_KEYS)
-  table.sort(old)
-  for _, key in ipairs(old) do
-    for _, name in ipairs(OLDER_KEYS[key]) do
-      if given[key] and given[name] == nil and colors[name] == nil then
-        colors[name] = given[key]
-      end
-    end
-  end
-  -- Several base16 themes give the selection the background's own color; the
-  -- older aether tinted it, v3 paints it as given, which hides the selection.
-  if not given.selection and colors.selection and colors.bg
-    and colors.selection:lower() == colors.bg:lower() and colors.lighter_bg then
-    colors.selection = colors.lighter_bg
-  end
 end
 
 -- Point an aether entry, or a scheme's dependency on it, at M.AETHER.
 local function use_one_aether(entry)
   if is_aether(entry[1]) then
     entry[1], entry.branch, entry.name = M.AETHER[1], M.AETHER.branch, M.AETHER.name
-    if type(entry.opts) == "table" and type(entry.opts.colors) == "table" then
-      translate(entry.opts.colors)
-    end
   end
   for i, dep in ipairs(type(entry.dependencies) == "table" and entry.dependencies or {}) do
     if is_aether(type(dep) == "table" and dep[1] or dep) then
