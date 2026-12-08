@@ -3658,7 +3658,7 @@ aur_helper = "paru"
 modules = ["git"]
 
 [vars]
-git_email = "daltondayton1@gmail.com"
+git_email = "50755420+DaltonDayton@users.noreply.github.com"
 ```
 
 - [ ] **Step 4: Run status end-to-end**
@@ -3680,7 +3680,7 @@ Expected: packages action runs (or is skipped if `git` is installed), symlink ac
 - [ ] **Step 6: Manually verify**
 
 - `readlink ~/.gitconfig` points into `~/.dotfiles/modules/git/files/` (or the rendered `.gitconfig` next to the `.tmpl`)
-- `git config --global user.email` returns `daltondayton1@gmail.com`
+- `git config --global user.email` returns `50755420+DaltonDayton@users.noreply.github.com`
 
 - [ ] **Step 7: Commit**
 

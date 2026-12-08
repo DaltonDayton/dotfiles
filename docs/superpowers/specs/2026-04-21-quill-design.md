@@ -119,7 +119,7 @@ modules = [
 
 [vars]
 monitor = "eDP-1,preferred,auto,1.0"
-user_email = "daltondayton1@gmail.com"
+user_email = "50755420+DaltonDayton@users.noreply.github.com"
 theme = "catppuccin-mocha"
 ```
 

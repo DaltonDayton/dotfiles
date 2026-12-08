@@ -14,8 +14,8 @@
   _config_cookie: [225, 22]
   _modelId: B03100000000
   _sensitive: {change-host: false, divert-keys: true, dpi: true, reprogrammable-keys: false}
-  _serial: 75DE8EBA
-  _unitId: 75DE8EBA
+  _serial: SERIAL
+  _unitId: SERIAL
   _wpid: B031
   change-host: null
   divert-keys: {82: 0, 83: 1, 86: 1, 253: 0}
