@@ -9,8 +9,9 @@
 #
 # A review prints, in order: the version range with its release notes and the migrations
 # that ran, omarchy-diff for the snapshots, the diff of each watched file, keys my features
-# bind that stock also binds, options my features pin whose stock line changed, and the
-# shell.json keys that differ from stock (flagged when stock itself moved).
+# bind that stock also binds (and keys they rebind that stock dropped), options my features
+# pin whose stock line changed, the shell.json keys that differ from stock (flagged when
+# stock itself moved), and menu rows of mine that replace a stock row but drop its fields.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
 omarchy=${OMARCHY_PATH:-/usr/share/omarchy}
@@ -79,7 +80,8 @@ fi
 [[ -n $snapshots ]] && { echo "== snapshots (omarchy-diff)"; echo "$snapshots"; }
 for rel in "${changed[@]}"; do echo "== $rel"; cat "$work/$rel"; done
 
-# 4. Keys my features bind that stock also binds. Modifier order is free in
+# 4. Keys my features bind that stock also binds, and keys they o.rebind (a
+#    replacement on purpose) that stock has stopped binding. Modifier order is free in
 #    Hyprland, so keys compare with modifiers sorted: SUPER+ALT+SHIFT+B == SUPER+SHIFT+ALT+B.
 norm_key() { tr '[:lower:]' '[:upper:]' <<<"$1" | tr -d ' ' | awk -F+ '
   { n = split($0, t, "+"); key = t[n]; delete m; for (i = 1; i < n; i++) m[i] = t[i]
@@ -90,16 +92,21 @@ region=$([[ -f $region_file ]] && cat "$region_file" || true); region=${region:-
 declare -A stock_key=()
 while IFS=$'\t' read -r file key desc; do
   stock_key[$(norm_key "$key")]="\"$desc\" (${file#"$omarchy/"})"
-done < <(grep -Ho 'o\.bind[a-z_]*("[^"]*", *"[^"]*"' "$omarchy"/default/hypr/bindings.lua "$omarchy"/default/hypr/bindings/*.lua \
+done < <(grep -EHo 'o\.(re)?bind[a-z_]*\("[^"]*", *"[^"]*"' "$omarchy"/default/hypr/bindings.lua "$omarchy"/default/hypr/bindings/*.lua \
     "$omarchy/default/hypr/bindings/regions/$region.lua" 2>/dev/null |
-  sed -E 's/^([^:]*):o\.bind[a-z_]*\("([^"]*)", *"([^"]*)"$/\1\t\2\t\3/')
-hits=()
-while IFS=$'\t' read -r file key; do
+  sed -E 's/^([^:]*):o\.(re)?bind[a-z_]*\("([^"]*)", *"([^"]*)"$/\1\t\3\t\4/')
+hits=() gone=()
+while IFS=$'\t' read -r file fn key; do
   n=$(norm_key "$key")
-  [[ -v stock_key[$n] ]] && hits+=("   $key  ${file#"$repo/"}  shadows stock ${stock_key[$n]}")
-done < <(grep -Ho 'o\.bind[a-z_]*("[^"]*"' "$repo"/features/*/hypr.lua 2>/dev/null |
-  sed -E 's/^([^:]*):o\.bind[a-z_]*\("([^"]*)"$/\1\t\2/')
+  if [[ $fn == rebind ]]; then
+    [[ -v stock_key[$n] ]] || gone+=("   $key  ${file#"$repo/"}  stock no longer binds it")
+  elif [[ -v stock_key[$n] ]]; then
+    hits+=("   $key  ${file#"$repo/"}  shadows stock ${stock_key[$n]}")
+  fi
+done < <(grep -EHo 'o\.(re)?bind[a-z_]*\("[^"]*"' "$repo"/features/*/hypr.lua 2>/dev/null |
+  sed -E 's/^([^:]*):o\.((re)?bind[a-z_]*)\("([^"]*)"$/\1\t\2\t\4/')
 (( ${#hits[@]} )) && { echo "== keys I bind that stock also binds"; printf '%s\n' "${hits[@]}"; }
+(( ${#gone[@]} )) && { echo "== keys I rebind that stock dropped"; printf '%s\n' "${gone[@]}"; }
 
 # 5. Options my features pin (leaves inside hl.config blocks) whose line changed
 #    in a watched file this review.
@@ -119,7 +126,8 @@ fi
 
 # 6. shell.json: every key where mine differs from stock. Widget arrays are keyed by
 #    id rather than position, so adding a widget does not shift every neighbour, and
-#    lists of plain values (pinned tray icons, cities) compare as one value.
+#    lists of plain values (pinned tray icons, cities) compare as one value. A widget
+#    with no settings is a key too, so one that only stock (or only I) carry shows.
 stock_sj=$omarchy/config/omarchy/shell.json
 base_sj=$repo/upstream/config/omarchy/shell.json
 [[ -e $base_sj ]] || base_sj=$stock_sj
@@ -130,15 +138,31 @@ if [[ -e $shell_json && -e $stock_sj ]]; then
       elif type == "object" then with_entries(.value |= rekey)
       elif type == "array" then (if all(.[]; type != "object") then tojson else map(rekey) end)
       else . end;
-    def flat: rekey | [paths(scalars) as $p | {key: ($p | map(tostring) | join(".")), value: getpath($p)}] | from_entries;
-    def show($o; $k): if ($o | has($k) | not) then "(absent)"
+    def flat: rekey | [paths(scalars, select(. == {})) as $p | {key: ($p | map(tostring) | join(".")), value: getpath($p)}] | from_entries;
+    def show($o; $k): if ($o | has($k) | not) then "(absent)" elif $o[$k] == {} then "(no settings)"
       elif ($o[$k] | type) == "string" and ($o[$k] | test("^\\[")) then $o[$k] else $o[$k] | tojson end;
     ($mine[0] | flat) as $m | ($stock[0] | flat) as $s | ($base[0] | flat) as $b
     | ([$m, $s] | add | keys[]) as $k
     | select($m[$k] != $s[$k])
+    # {} on one side and settings under the same key on the other: present in both.
+    | select(($m[$k] == {} and any($s | keys[]; startswith($k + ".")))
+          or ($s[$k] == {} and any($m | keys[]; startswith($k + "."))) | not)
     | "   \($k)  mine \(show($m; $k))  stock \(show($s; $k))" +
       (if $b[$k] != $s[$k] then "  stock changed since last review (was \(show($b; $k)))" else "" end)')
   [[ -n $diffs ]] && { echo "== shell.json keys that differ from stock"; echo "$diffs"; }
+fi
+
+# 7. Menu rows of mine that share an id with a stock row. A row replaces stock's
+#    whole (the menu blanks whatever is left out), so every stock field has to be there.
+stock_menu=$omarchy/default/omarchy/omarchy-menu.jsonc
+my_menu=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/extensions/omarchy-menu.jsonc
+jsonc() { sed '/^[[:space:]]*\/\//d' "$1" | perl -0pe 's/,(\s*[}\]])/$1/g'; }
+if [[ -e $my_menu && -e $stock_menu ]]; then
+  rows=$(jq -r -n --argjson mine "$(jsonc "$my_menu")" --argjson stock "$(jsonc "$stock_menu")" '
+    $mine | to_entries[] | select($stock[.key]) | .key as $id
+    | ([$stock[$id] | keys[]] - [.value | keys[]]) as $lost | select($lost | length > 0)
+    | "   \($id)  drops stock\u0027s \($lost | join(", "))"')
+  [[ -n $rows ]] && { echo "== menu rows that replace a stock row but drop fields"; echo "$rows"; }
 fi
 
 # Done: advance the watched baselines and the marker, then let omarchy-diff settle the flag.

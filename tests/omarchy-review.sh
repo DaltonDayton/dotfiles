@@ -38,6 +38,8 @@ o.bind("SUPER + ALT + SHIFT + B", "Mine", "true")
 o.bind("SUPER + ALT + O", "Mine too", "true")
 o.bind("SUPER + SHIFT + M", "Mine over a region key", "true")
 o.bind("SUPER + SHIFT + W", "Mine over another region's key", "true")
+o.rebind("SUPER + RETURN", "My terminal", "true")
+o.rebind("SUPER + F12", "Mine over a key stock dropped", "true")
 hl.config({ input = { touchpad = { natural_scroll = true } } })
 hl.config({
   misc = { focus_on_activate = false },
@@ -52,9 +54,23 @@ printf 'o.bind("SUPER + SHIFT + W", "Other region chat", "true")\n' > "$om/defau
 printf 'hl.config({ input = { touchpad = { natural_scroll = false } } })\n' > "$om/default/hypr/input.lua"
 printf 'hl.config({ misc = { focus_on_activate = true } })\n' > "$om/default/hypr/looknfeel.lua"
 printf -- '-- windows\n' > "$om/default/hypr/windows.lua"
-printf '{}\n' > "$om/default/omarchy/omarchy-menu.jsonc"
-echo '{"bar":{"background":"opaque","layout":{"center":[{"id":"omarchy.clock","format":"dddd HH:mm"}]}},"dock":{"position":"bottom"}}' > "$om/config/omarchy/shell.json"
-echo '{"bar":{"background":"none","layout":{"center":[{"id":"omarchy.clock","format":"ddd d MMM HH:mm"}],"right":[{"id":"omarchy.tray","pinned":["a","b"]}]}}}' > "$cfg/omarchy/shell.json"
+cat > "$om/default/omarchy/omarchy-menu.jsonc" <<'M'
+{
+  // Power
+  "system.lock": {"icon":"L","label":"Lock","action":"lock"},
+  "system.reboot": {"icon":"R","label":"Reboot","alt":"system.firmware","action":"reboot https://example.org/x"},
+}
+M
+mkdir -p "$cfg/omarchy/extensions"
+cat > "$cfg/omarchy/extensions/omarchy-menu.jsonc" <<'M'
+{
+  "system.lock": {"icon":"L","label":"Lock","action":"my-lock"},
+  "system.reboot": {"action":"my-reboot"},
+  "mine.row": {"label":"Mine","action":"mine"}
+}
+M
+echo '{"bar":{"background":"opaque","layout":{"center":[{"id":"omarchy.clock","format":"dddd HH:mm"}],"right":[{"id":"omarchy.camera"},{"id":"omarchy.tray"}]}},"dock":{"position":"bottom"}}' > "$om/config/omarchy/shell.json"
+echo '{"bar":{"background":"none","layout":{"center":[{"id":"omarchy.clock","format":"ddd d MMM HH:mm"}],"right":[{"id":"omarchy.tray","pinned":["a","b"]},{"id":"mine.widget"}]}}}' > "$cfg/omarchy/shell.json"
 printf 'echo "First migration"\n' > "$om/migrations/100.sh"
 printf 'echo "Second migration"\n' > "$om/migrations/200.sh"
 
@@ -81,12 +97,25 @@ check "collision names my feature"               has 'features/t/hypr.lua' out
 check "non-colliding key not reported"           hasnt 'SUPER + ALT + O' out
 check "collision with this region's keys"        has 'Region music' out
 check "another region's keys ignored"            hasnt 'Other region chat' out
+check "rebind over a stock key is not a collision" hasnt 'SUPER + RETURN' out
+check "rebind of a key stock dropped is reported" has 'SUPER + F12' out
+check "and says stock no longer binds it"        has 'stock no longer binds' out
 
 # --- 3. my bar keys versus stock, flagged only when stock moved -------------
 check "differing bar key listed"                 has 'bar.background' out
 check "differing bar key shows both values"      has '"none"' out
 check "key absent from mine listed"              has 'dock.position' out
 check "unchanged stock value not flagged"        hasnt 'stock changed' out
+check "stock widget with no settings, missing from mine" has 'bar.layout.right.omarchy.camera  mine (absent)  stock (no settings)' out
+check "my widget with no settings, absent from stock" has 'bar.layout.right.mine.widget  mine (no settings)  stock (absent)' out
+check "widget in both is not listed as missing"  hasnt 'omarchy.tray  mine' out
+
+# --- 3b. menu rows that override a stock row --------------------------------
+menu=$(grep -A3 'menu rows' <<<"$out")
+check "partial override of a stock row reported" has 'system.reboot' menu
+check "and names the fields it drops"            has 'alt' menu
+check "full row with another action not reported" hasnt 'system.lock' menu
+check "a row of my own not reported"             hasnt 'mine.row' menu
 
 # --- 4. stock changes a watched file that I pin an option in ---------------
 printf 'hl.config({ input = { touchpad = { natural_scroll = true } } })\n' > "$om/default/hypr/input.lua"
