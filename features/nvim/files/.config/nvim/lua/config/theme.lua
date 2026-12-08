@@ -224,6 +224,15 @@ function M.watch()
 end
 
 function M.setup()
+  -- aether watches the staged theme itself and re-applies its scheme a moment
+  -- after M.reload, repainting the solid backgrounds; so does anything else
+  -- that sets a colorscheme. Strip them again every time.
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = vim.api.nvim_create_augroup("omarchy_theme_transparency", { clear = true }),
+    callback = function()
+      require("config.transparency").apply()
+    end,
+  })
   M.apply()
   M.watch()
 end

@@ -87,4 +87,15 @@ L
 out=$(theme)
 check "passed through as written"          is "$(q '.[0] | [.["1"], .opts.style, .branch] | tojson')" '["folke/tokyonight.nvim","night",null]'
 
+echo "== a colorscheme applied by something other than the loader"
+# aether's own hot reload re-applies the scheme a moment after a theme switch.
+cat > "$tmp/solid.lua" <<'L'
+package.path = arg[1] .. "/lua/?.lua;" .. package.path
+require("config.theme").setup()
+vim.cmd.colorscheme("habamax")
+io.write(vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg and "solid" or "transparent")
+L
+out=$(HOME=$tmp XDG_STATE_HOME=$tmp/state XDG_DATA_HOME=$tmp/data XDG_CACHE_HOME=$tmp/cache nvim --headless -u NONE -l "$tmp/solid.lua" "$nvim_dir" 2>&1)
+check "the background stays transparent"   is "$out" transparent
+
 exit $fail
