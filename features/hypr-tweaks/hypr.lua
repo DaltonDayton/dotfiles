@@ -50,10 +50,6 @@ hl.config({ dwindle = { force_split = 0 } })
 -- == Natural (inverse) touchpad scrolling
 hl.config({ input = { touchpad = { natural_scroll = true } } })
 
--- == Tile Steam's main window (Omarchy floats it)
--- Anchored so it doesn't also match steam_app_battlenet.
-o.window({ class = "^steam$", title = "^Steam$" }, { tile = true })
-
 -- == Keep Firefox fully opaque on YouTube
 o.window({ class = "^[Ff]irefox$", title = ".*YouTube.*" }, {
   opacity = "1 override 1 override 1 override",
