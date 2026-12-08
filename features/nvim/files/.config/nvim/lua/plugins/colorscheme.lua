@@ -5,12 +5,7 @@
 local theme = require("config.theme")
 
 local catalogue = {
-  -- Name and branch must match Omarchy's generated theme spec
-  -- (default/themed/neovim.lua.tpl). lazy merges specs by url and lets an
-  -- explicit name rename the merged plugin, so a bare "bjarneo/aether.nvim"
-  -- here would build the cache into lazy/aether.nvim while the generated spec
-  -- renames it to lazy/aether at runtime -- a directory that was never cloned.
-  { "bjarneo/aether.nvim", branch = "v3", name = "aether" },
+  vim.deepcopy(theme.AETHER), -- every aether theme is pointed at this one copy (config/theme.lua)
   { "bjarneo/ethereal.nvim" },
   { "bjarneo/hackerman.nvim" },
   { "bjarneo/vantablack.nvim" },
