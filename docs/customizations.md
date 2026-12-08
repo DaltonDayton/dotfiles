@@ -5,7 +5,7 @@ features are the first section; the rest is what the repo cannot own yet, kept
 here so an Omarchy update can be checked against it. Review workflow and the
 automatic checks: `./omarchy-review` (README).
 
-Reviewed against omarchy 4.6.0-1 on 2026-12-04 (desktop); the 4.5.0-3 attention items were worked through on 18 and 19 November. Open: the hyprchroma trial resets the GTK icon theme that 4.6 now sets itself. The full audit that
+Reviewed against omarchy 4.6.0-1 on 2026-12-04 (desktop); the 4.5.0-3 attention items were worked through on 18 and 19 November. The full audit that
 seeded this file is `~/Documents/omarchy-config-report.html`.
 
 ## Dotfiles features (desktop profile)
