@@ -1,6 +1,13 @@
 -- == Obsidian on a special workspace (SUPER+ALT+O, move with SUPER+SHIFT+ALT+O)
--- Launches Obsidian when opened empty.
-hl.workspace_rule({ workspace = "special:obsidian", on_created_empty = "obsidian", gaps_out = 25, gaps_in = 12 })
+-- Launches Obsidian when opened empty. The exec pins the workspace itself:
+-- Omarchy turns misc.initial_workspace_tracking off, so a spawn is not tagged
+-- with the workspace it came from.
+hl.workspace_rule({ workspace = "special:obsidian", gaps_out = 25, gaps_in = 12 })
+hl.on("workspace.created", function(ws)
+  if ws and ws.name == "special:obsidian" and ws.is_empty then
+    hl.exec_cmd("obsidian", { workspace = "special:obsidian silent" })
+  end
+end)
 o.bind("SUPER + ALT + O", "Toggle Obsidian workspace", hl.dsp.workspace.toggle_special("obsidian"))
 o.bind("SUPER + SHIFT + ALT + O", "Move window to Obsidian workspace", hl.dsp.window.move({ workspace = "special:obsidian", follow = true }))
 
