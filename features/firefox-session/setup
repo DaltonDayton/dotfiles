@@ -1,7 +1,13 @@
-# Stock rows keep their icon and label; only the action changes, so Firefox is
-# quit as a whole before Omarchy closes windows one by one.
+# The override is stock's row with the action swapped, so Firefox is quit as a
+# whole before Omarchy closes windows one by one. A row here replaces stock's
+# outright (the menu blanks every field left out), so icon, label, `when` and
+# the Alt variant have to come along.
+stock_menu=/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc
 for action in reboot firmware shutdown logout; do
-  menu_set "system.$action" "{\"action\":\"\$HOME/.local/bin/firefox-session exit $action\"}"
+  row=$(sed -n "s/^ *\"system\.$action\": *\(.*}\),\? *\$/\1/p" "$stock_menu" \
+    | jq -c --arg a "\$HOME/.local/bin/firefox-session exit $action" '.action = $a')
+  [[ -n $row ]] || die "no system.$action row in $stock_menu"
+  menu_set "system.$action" "$row"
 done
 
 (( CHANGED )) && run systemctl --user daemon-reload
