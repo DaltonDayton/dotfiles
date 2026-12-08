@@ -3,7 +3,8 @@
 # no compositor: `plan` (snapshot + window list + tabs -> placements), `compose`, `tabs`, `repair`, `backup` and
 # `autosnapshot` (hyprctl stubbed), against
 # fixture JSON and a throwaway HOME. exit and restore drive Hyprland and Firefox, so
-# they are checked by an actual reboot.
+# they are checked by an actual reboot; only exit's hand-off to `omarchy system`
+# is checked here, with no Firefox window open.
 set -uo pipefail
 script=$(cd "$(dirname "$0")/.." && pwd)/features/firefox-session/files/.local/bin/firefox-session
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -238,5 +239,18 @@ flock "$state/restore.lock" "$script" autosnapshot
 check "a restore in progress: the snapshot is kept" is "$(jq -c .firefox "$state/snapshot.json")" '["kept"]'
 "$script" autosnapshot
 check "otherwise the open windows are recorded" is "$(jq -c '.firefox | map(.title)' "$state/snapshot.json")" '["Home / X"]'
+
+echo "== exit"
+printf '#!/bin/bash\necho "$*" > "$STUB_OMARCHY"\n' > "$tmp/bin/omarchy"
+chmod +x "$tmp/bin/omarchy"
+export STUB_OMARCHY=$tmp/omarchy.args
+win 0xe com.mitchellh.ghostty "shell" | clients
+for action in reboot firmware shutdown logout; do
+  rm -f "$STUB_OMARCHY"; "$script" exit "$action" 2>/dev/null
+  check "exit $action hands off to omarchy system $action" is "$(cat "$STUB_OMARCHY" 2>/dev/null)" "system $action"
+done
+rm -f "$STUB_OMARCHY"
+check "exit with an unknown action fails" bash -c '! "$0" exit hibernate 2>/dev/null' "$script"
+check "and hands nothing off" test ! -e "$STUB_OMARCHY"
 
 exit $fail

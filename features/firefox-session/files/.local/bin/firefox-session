@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keep Firefox's multi-window session across reboots and put the windows back.
-#   firefox-session exit <reboot|shutdown|logout>   quit, then `omarchy system <action>`
+#   firefox-session exit <reboot|firmware|shutdown|logout>   quit, then `omarchy system <action>`
 #   firefox-session quit                            snapshot, then quit Firefox whole (what exit does before the power action)
 #   firefox-session restore                         open Firefox and herdr, then place them from the snapshot
 #   firefox-session place                           re-apply the snapshot to the windows open now
@@ -336,7 +336,7 @@ quit() {
   snapshot "$all"
 }
 
-exit_session() { # <reboot|shutdown|logout>
+exit_session() { # <reboot|firmware|shutdown|logout>
   quit
   exec omarchy system "$1"
 }
@@ -354,7 +354,7 @@ backup() {
 
 case ${1:-} in
   exit)
-    [[ ${2:-} == @(reboot|shutdown|logout) ]] || die "usage: firefox-session exit <reboot|shutdown|logout>"
+    [[ ${2:-} == @(reboot|firmware|shutdown|logout) ]] || die "usage: firefox-session exit <reboot|firmware|shutdown|logout>"
     exit_session "$2" ;;
   quit) quit ;;
   restore) restore ;;
@@ -366,5 +366,5 @@ case ${1:-} in
   compose) [[ $# -ge 3 ]] || die "usage: firefox-session compose <clients> <tabs> [terminal-address]"; compose "${@:2:3}" ;;
   tabs) tabs "${@:2}" ;;
   backup) backup ;;
-  *) die "usage: firefox-session <exit <reboot|shutdown|logout>|quit|restore|place|snapshot|autosnapshot|repair|plan|compose|tabs|backup>" ;;
+  *) die "usage: firefox-session <exit <reboot|firmware|shutdown|logout>|quit|restore|place|snapshot|autosnapshot|repair|plan|compose|tabs|backup>" ;;
 esac

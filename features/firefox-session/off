@@ -1,4 +1,4 @@
-for action in reboot shutdown logout; do menu_drop "system.$action"; done
+for action in reboot firmware shutdown logout; do menu_drop "system.$action"; done
 
 # Snapshot and backups under ~/.local/state/firefox-session stay: they are data.
 for timer in firefox-session-backup.timer firefox-session-snapshot.timer; do

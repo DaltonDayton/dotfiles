@@ -1,6 +1,6 @@
 # Stock rows keep their icon and label; only the action changes, so Firefox is
 # quit as a whole before Omarchy closes windows one by one.
-for action in reboot shutdown logout; do
+for action in reboot firmware shutdown logout; do
   menu_set "system.$action" "{\"action\":\"\$HOME/.local/bin/firefox-session exit $action\"}"
 done
 
