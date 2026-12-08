@@ -19,8 +19,8 @@ o.window({ class = "^UnrealEditor$", title = "^$", float = true }, {
 o.window({ class = "^UnrealEditor$" }, { focus_on_activate = false })
 
 -- Keep the Unreal Editor fully opaque, focused or not. Same override form as
--- the YouTube rule in features/hypr-tweaks/hypr.lua so it beats Omarchy's
--- default-opacity tag.
+-- the YouTube rule in features/hypr-tweaks/hypr.lua, so it stays opaque even
+-- when the transparency hotkey opts the window in.
 o.window({ class = "^UnrealEditor$" }, {
   opacity = "1 override 1 override 1 override",
 })

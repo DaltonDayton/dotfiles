@@ -10,7 +10,7 @@
 # Its manifest tags each file with the themes it suits, one per line:
 #   <file>: <theme> [theme ...]      (no themes = reachable only with --all)
 # The picker opens on a symlink view under ~/.cache with stable paths, so Omarchy's
-# thumbnail cache stays warm. Omarchy 4.5 remembers the pick per theme on its own.
+# thumbnail cache stays warm. Omarchy remembers the pick per theme on its own.
 set -euo pipefail
 local=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/backgrounds/.local
 state=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy

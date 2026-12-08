@@ -137,7 +137,7 @@ for _, ev in ipairs({ "monitor.added", "monitor.layout_changed", "workspace.move
 end
 
 -- == F9 holds to dictate
--- Omarchy 4.5 binds Alt+Space (toggle) and Right Alt (hold) for dictation and
+-- Omarchy binds Alt+Space (toggle) and Right Alt (hold) for dictation and
 -- drives Superwhisper through `omarchy-dictation`. Superwhisper's own Lua
 -- refuses to bind F9 on Omarchy (it assumes Omarchy owns it), so F9 is bound
 -- here the same way Omarchy binds Right Alt. Superwhisper's shortcuts stay off
