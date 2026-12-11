@@ -1,4 +1,4 @@
--- Float on the right edge of whatever workspace they open on: TSM on top, the launcher below.
+-- Float on the right edge of slot 4 of the bottom monitor: TSM on top, the launcher below.
 -- TSM runs in its own prefix (class steam_app_tsm) inside a Wine virtual desktop of
 -- this exact size (see battlenet-tsm), so the size here and there must match. The
 -- move avoids window_w: the desktop window first requests the whole monitor, which
@@ -48,13 +48,15 @@ end
 -- file loads (a config reload) has been launched already.
 local launched = {}
 for _, w in ipairs(hl.get_windows()) do launched[w.address] = true end
+local function send_to_slot(window, slot, follow)
+  local bottom = bottom_monitor()
+  if not bottom then return end
+  local id = o.workspaces.workspace_id(bottom, slot)
+  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = follow, window = "address:" .. window.address }))
+end
 local function send_wow_to_games(window)
-  local games = bottom_monitor()
-  if not games then return end
-  local id = o.workspaces.workspace_id(games, 6)
-  local target = "address:" .. window.address
-  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = not launched[window.address], window = target }))
-  hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = target }))
+  send_to_slot(window, 6, not launched[window.address])
+  hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = "address:" .. window.address }))
   launched[window.address] = true
 end
 local function keep_wow_on_screen(window)
@@ -76,10 +78,15 @@ local function start_watch(window, sent)
     if not watch.sent and window.title == "World of Warcraft" then
       watch.sent = true
       send_wow_to_games(window)
+    elseif not watch.sent and window.title == "Battle.net" then
+      -- The launcher's window can appear minutes after the click (a runtime update
+      -- runs first), wherever you are by then: it goes to its slot, and you stay.
+      watch.sent = true
+      send_to_slot(window, 4, false)
     end
     keep_wow_on_screen(window)
     -- The prefix's other windows are dropped once they have had time to get a title.
-    if watch.sent or left > 0 then
+    if window.title == "World of Warcraft" or left > 0 then
       hl.timer(function() check(left - 1) end, { type = "oneshot", timeout = 1000 })
     else
       watches[window.address] = nil
@@ -87,9 +94,12 @@ local function start_watch(window, sent)
   end
   check(30)
 end
-hl.on("window.open", function(window) start_watch(window, false) end)
+hl.on("window.open", function(window)
+  if window.class == "steam_app_tsm" then send_to_slot(window, 4, false) end
+  start_watch(window, false)
+end)
 -- A window open as this file loads is where it should be: only keep it on-screen.
-for _, w in ipairs(hl.get_windows()) do start_watch(w, w.title == "World of Warcraft") end
+for _, w in ipairs(hl.get_windows()) do start_watch(w, true) end
 hl.on("window.active", function(window)
   if window and watches[window.address] then keep_wow_on_screen(window) end
 end)

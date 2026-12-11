@@ -180,13 +180,35 @@ do
   check("the watch ends when the window closes", h.pending() == 0)
 end
 
+-- The launcher and TSM open wherever you happen to be when their windows appear,
+-- which can be minutes after the click.
+do
+  local h = world({ DP2 })
+  h.monitors = { DP2, DP3 }
+  local t = { address = "0xt", class = "steam_app_tsm", title = "TSM - Wine Desktop", mapped = true,
+    monitor = DP2, workspace = 1, at = { x = 2308, y = 40 } }
+  h.open(t)
+  check("TSM goes to slot 4 of the bottom monitor", t.workspace == 14)
+  check("without taking you there", h.follows[1] == false)
+  t.workspace = 12
+  h.advance(30000)
+  check("moved by hand afterwards, it is left there", t.workspace == 12)
+end
+
 do
   local h = world({ DP2, DP3 })
-  local b = { address = "0xb", class = "steam_app_battlenet", title = "Battle.net", mapped = true,
-    monitor = DP3, workspace = 14, at = { x = 1916, y = 2014 } }
+  local b = { address = "0xb", class = "steam_app_battlenet", title = "", mapped = true,
+    monitor = DP3, workspace = 11, at = { x = 1916, y = 2014 } }
   h.open(b)
+  check("an untitled launcher window is not sent anywhere", b.workspace == 11)
+  b.title = "Battle.net"
+  h.advance(1000)
+  check("the launcher goes to slot 4 of the bottom monitor once titled", b.workspace == 14)
+  check("without taking you there", h.follows[1] == false)
+  b.workspace = 12
   h.advance(30000)
-  check("the launcher stays on its own workspace", b.workspace == 14)
+  check("moved by hand afterwards, it is left there", b.workspace == 12)
+  b.workspace = 14
   check("and is not made fullscreen", b.fullscreen == nil)
   h.advance(5000)
   check("and is no longer watched", h.pending() == 0)

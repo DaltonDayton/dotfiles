@@ -15,7 +15,7 @@ stock, where that matters for a review:
 
 - **bar-tweaks**: clock format `ddd d MMM HH:mm`, battery percentage.
 - **basics**: git `[include]` (delta as pager, with line numbers and n/N navigation), lazygit diffs through delta, bash aliases, starship SSH hostname, Claude as agent, screensaver off, shell font size, omarchy-review hook, playerctl, git-delta.
-- **battlenet-tsm**: TSM in its own Wine prefix with Battle.net, floating right; WoW fullscreen on the games workspace.
+- **battlenet-tsm**: TSM in its own Wine prefix with Battle.net, floating right on slot 4 of the bottom monitor; WoW fullscreen on the games workspace.
 - **claude**: global CLAUDE.md, rules, stack notes.
 - **cursor-bibata**: Bibata-Modern-Ice cursor (env in `hypr.lua`).
 - **desktop-extras**: nfs-utils for `/mnt/stash`, ASMedia USB4 udev fix.
@@ -53,6 +53,7 @@ shell.json keys every run.
 - **Fonts**: CaskaydiaMono (font feature), ttf-firacode-nerd also installed from the font menu.
 - **Defaults**: agent claude (basics), dictation superwhisper (stock), browser Firefox for http/https/html (stock is Chromium), terminal ghostty (ghostty feature; `omarchy default terminal` writes `~/.config/xdg-terminals.list`).
 - **Wallpapers for stock catppuccin**: 11 files plus one symlink in `~/.config/omarchy/backgrounds/catppuccin/` (the per-theme user folder Install > Style > Background opens). Moved out of the catppuccin_custom fork, removed 2026-11-19.
+- **Wallpapers for stock nord**: 1 file in `~/.config/omarchy/backgrounds/nord/` (moonlit mountains, added 2026-12-09).
 - **Weather**: set to the home town.
 - **DNS** (`omarchy dns`): AdGuard on pve, Quad9 fallback. Writes `resolved.conf` and `20-omarchy-dns.conf`.
 - **Installers**: Steam, Battle.net (umu, `~/Games/battlenet`), Heroic, Minecraft, Tailscale (+ `tailscaled`, `omarchy-tailscale-receive`), NordVPN (`nordvpnd`), Windows VM, Tailscale admin webapp, owe wallpaper engine (`owed.service`, `theme-set.d/10-owe-sync`).
