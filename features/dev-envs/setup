@@ -1,9 +1,9 @@
-# Omarchy's installer does more than drop a binary (python also gets uv), so
-# use it rather than calling mise directly. Only what's missing gets installed,
-# and only those are recorded for off to remove.
+# Omarchy's installer does more than drop a binary, so use it rather than
+# calling mise directly. Only what's missing gets installed, and only those
+# are recorded for off to remove.
 export PATH=$HOME/.local/share/mise/shims:$PATH
 have() { mise ls --global --installed "$1" 2>/dev/null | grep -q .; }
-for lang in go dotnet python node; do
+for lang in go dotnet node; do
   have "$lang" && continue
   run omarchy install dev-env "$lang"
   if have "$lang"; then
@@ -12,3 +12,11 @@ for lang in go dotnet python node; do
     say "warning: omarchy install dev-env $lang finished but mise doesn't list $lang"
   fi
 done
+# No Python here: mise's shims sit ahead of /usr/bin, so a global mise Python
+# takes over every `#!/usr/bin/env python3` system script and hides the pacman
+# modules they import (gi, build). Python work goes through uv instead. Take
+# back the one an earlier version of this setup installed.
+if grep -qxF python "$STATE/dev-envs" 2>/dev/null; then
+  run omarchy remove dev-env python
+  remove_line "$STATE/dev-envs" python
+fi
