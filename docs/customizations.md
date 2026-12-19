@@ -35,7 +35,7 @@ stock, where that matters for a review:
 - **ssh-pve**: SSH host entry for pve over Tailscale; the address comes from the hand-made `~/.ssh/pve.local`.
 - **unity**: Unity Editor opaque, Neovim as script editor.
 - **unreal**: Unreal/Blender window rules, 10 GB NVIDIA shader cache, nvim-ue.
-- **dictation**: Hex settings pushed through its CLI (`model_switch_other` = Cohere Transcribe 2 with language `auto`, `labs.model_switch_shortcut` on), 14 vocabulary terms added if missing, ALT+SHIFT+Space swaps the speech model (bound only when `hex` is installed).
+- **dictation**: Hex settings pushed through its CLI (Parakeet Ultra with language `auto` as the dictation model and its Labs toggle, `model_switch_other` = Cohere Transcribe 2 with language `auto`, `labs.model_switch_shortcut` on; a model is only selected once downloaded), 15 vocabulary terms and their misheard spellings added if missing, ALT+SHIFT+Space swaps the speech model (bound only when `hex` is installed).
 - **yt-transcript**: YouTube URL to text via whisper.cpp; its large-v3-turbo model is a manual download into `~/.local/share/yt-transcript/models/`.
 
 Snapshots (`features/*/upstream`, 3-way merged by `omarchy-diff`): `starship.toml`,
@@ -85,7 +85,7 @@ System (`/etc`, services):
 
 Packages outside any feature: CurseForge, discover-overlay-git, gameconqueror/scanmem, vulkan-tools, bob, git-lfs, android-tools (+ udev, adbusers), freerdp, yazi, openbsd-netcat, graphify; stock `linux` kernel kept beside linux-omarchy on purpose (decided 2026-11-19): a boot fallback and a way to rule the Omarchy kernel in or out of the hard-reset investigation. Switch with `omarchy kernel set`. Cost: NVIDIA dkms and initramfs build twice per kernel update.
 
-Dictation (2026-12-19): Hex is the default and the only backend installed, on stock keys (Alt+Space toggle, Right Alt hold). The dictation feature owns the settings and vocabulary; Cohere Transcribe 2 was downloaded by hand beside Parakeet Unified English. Voxtype and Superwhisper were uninstalled through Remove > Dictation and their data deleted. Left from Superwhisper's installer, kept until it is known whether Hex needs them: `environment.d/90-superwhisper-accessibility.conf`, `--force-renderer-accessibility` in `chromium-flags.conf`, gsettings `toolkit-accessibility=true`.
+Dictation (2026-12-19): Hex is the default and the only backend installed, on stock keys (Alt+Space toggle, Right Alt hold). The dictation feature owns the settings and vocabulary; Parakeet Ultra and Cohere Transcribe 2 were downloaded by hand. Voxtype and Superwhisper were uninstalled through Remove > Dictation and their data deleted. Left from Superwhisper's installer, kept until it is known whether Hex needs them: `environment.d/90-superwhisper-accessibility.conf`, `--force-renderer-accessibility` in `chromium-flags.conf`, gsettings `toolkit-accessibility=true`.
 
 ## Laptop profile differences
 

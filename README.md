@@ -91,8 +91,8 @@ the repo does not own, with the version it was last reviewed against.
   `nightlight-sunset`, and `~/.ssh/pve.local` with `HostName <pve's Tailscale address>` for `ssh-pve`.
   Both stay out of the repo.
 - **Dictation:** Setup > Defaults > Dictation > Hex, then `./install.sh` (the `dictation` feature
-  applies the settings and vocabulary) and `hex model install cohere_transcribe_2` for the second
-  model, which also selects it; Alt+Shift+Space swaps back.
+  applies the settings and vocabulary and names the models it could not select). Download those,
+  `hex model install parakeet_ultra` and `hex model install cohere_transcribe_2`, and rerun it.
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
