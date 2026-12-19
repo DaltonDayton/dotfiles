@@ -7,20 +7,46 @@ if ! command -v hex >/dev/null; then
 elif ! hex status >/dev/null 2>&1; then
   say "note: Hex isn't running, so its settings were not checked. hex start, then rerun"
 else
-  current=$(for key in $(jq -r 'keys[]' "$settings"); do hex settings get "$key" --json; done |
-    jq -s 'map(.settings[] | {(.key): .value}) | add')
-  if [[ $(jq -S -c . <<<"$current") != "$(jq -S -c . "$settings")" ]]; then
-    run hex settings apply "$settings"
-    # The swap never downloads, and 2.4 GB is not fetched unasked.
-    other=$(jq -r '.model_switch_other.model' "$settings")
-    hex model list --json | jq -e --arg m "$other" '.models[] | select(.id == $m) | .installed' >/dev/null ||
-      say "note: the swap model is not downloaded. hex model install $other (it also selects it; Alt+Shift+Space goes back)"
+  # Models are never downloaded unasked. Until the dictation model is on this
+  # machine, the model already in use stays.
+  models=$(hex model list --json)
+  downloaded() { jq -e --arg m "$1" '.models[] | select(.id == $m) | .installed' <<<"$models" >/dev/null; }
+  model=$(jq -r '."transcription.model"' "$settings")
+  other=$(jq -r '.model_switch_other.model' "$settings")
+  want=$(jq -S -c . "$settings")
+  downloaded "$model" || want=$(jq -S -c 'del(."transcription.model", ."transcription.language")' <<<"$want")
+  # The swap key trades the two models' places, which is not a difference.
+  swapped=$(jq -S -c 'if has("transcription.model") then
+      ."transcription.model" as $m | ."transcription.language" as $l
+      | ."transcription.model" = .model_switch_other.model | ."transcription.language" = .model_switch_other.language
+      | .model_switch_other = {model: $m, language: $l}
+    else . end' <<<"$want")
+  current=$(for key in $(jq -r 'keys[]' <<<"$want"); do hex settings get "$key" --json; done |
+    jq -S -c -s 'map(.settings[] | {(.key): .value}) | add')
+  if [[ $current != "$want" && $current != "$swapped" ]]; then
+    run hex settings apply - <<<"$want"
+    for m in "$model" "$other"; do
+      downloaded "$m" || say "note: $m is not downloaded. hex model install $m (it also selects it), then rerun"
+    done
   fi
 
-  # Additive only: terms added in Hex's window are left alone.
-  have=$(hex vocabulary list --json | jq -r '.entries[].term')
-  while IFS= read -r term; do
-    [[ -n $term ]] || continue
-    grep -qxF -- "$term" <<<"$have" || run hex vocabulary add "$term"
+  # Lines are "term" or "term: spelling, spelling" (what Hex hears instead).
+  # Additive only: terms and spellings added in Hex's window are left alone.
+  have=$(hex vocabulary list --json | jq -r '.entries[] | .term as $t | $t, ((.sounds_like // [])[] | "\($t)\t\(.)")')
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    term=${line%%:*} missing=()
+    if [[ $line == *:* ]]; then
+      IFS=, read -ra spellings <<<"${line#*:}"
+      for spelling in "${spellings[@]}"; do
+        read -r spelling <<<"$spelling"
+        grep -qixF -- "$term"$'\t'"$spelling" <<<"$have" || missing+=("$spelling")
+      done
+    fi
+    if (( ${#missing[@]} )); then
+      run hex vocabulary add "$term" --sounds-like "$(IFS=,; echo "${missing[*]}")"
+    elif ! grep -qixF -- "$term" <<<"$have"; then
+      run hex vocabulary add "$term"
+    fi
   done < "$FEATURE/vocabulary"
 fi
