@@ -1,0 +1,26 @@
+# Hex keeps settings and vocabulary in its own store and rewrites them from its
+# window, so they are pushed through its CLI instead of linked. Installing Hex
+# stays with Omarchy's menu: it needs sudo and picks the default backend.
+settings=$FEATURE/settings.json
+if ! command -v hex >/dev/null; then
+  say "note: Hex isn't installed. Setup > Defaults > Dictation > Hex, then rerun"
+elif ! hex status >/dev/null 2>&1; then
+  say "note: Hex isn't running, so its settings were not checked. hex start, then rerun"
+else
+  current=$(for key in $(jq -r 'keys[]' "$settings"); do hex settings get "$key" --json; done |
+    jq -s 'map(.settings[] | {(.key): .value}) | add')
+  if [[ $(jq -S -c . <<<"$current") != "$(jq -S -c . "$settings")" ]]; then
+    run hex settings apply "$settings"
+    # The swap never downloads, and 2.4 GB is not fetched unasked.
+    other=$(jq -r '.model_switch_other.model' "$settings")
+    hex model list --json | jq -e --arg m "$other" '.models[] | select(.id == $m) | .installed' >/dev/null ||
+      say "note: the swap model is not downloaded. hex model install $other (it also selects it; Alt+Shift+Space goes back)"
+  fi
+
+  # Additive only: terms added in Hex's window are left alone.
+  have=$(hex vocabulary list --json | jq -r '.entries[].term')
+  while IFS= read -r term; do
+    [[ -n $term ]] || continue
+    grep -qxF -- "$term" <<<"$have" || run hex vocabulary add "$term"
+  done < "$FEATURE/vocabulary"
+fi

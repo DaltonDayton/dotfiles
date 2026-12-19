@@ -1,0 +1,4 @@
+{
+  "model_switch_other": { "model": "cohere_transcribe_2", "language": "auto" },
+  "labs.model_switch_shortcut": true
+}
