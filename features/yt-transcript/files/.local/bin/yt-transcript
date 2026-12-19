@@ -2,18 +2,17 @@
 # Transcript from a YouTube (or any yt-dlp) URL, as .txt and .srt.
 #
 # Default path: yt-dlp pulls the audio, ffmpeg resamples it to the 16 kHz mono
-# whisper wants, and whisper-cli transcribes it on the GPU. The model is the
-# one voxtype already downloaded (Omarchy's dictation tool), so there's nothing
-# extra to fetch; whisper-cli is the same whisper.cpp engine and shares the
-# ggml format. Runs at roughly 10x realtime on the 5080; the very first run
-# spends ~10 s compiling Vulkan shaders, after that it's warm.
+# whisper wants, and whisper-cli transcribes it on the GPU. The model is a
+# one-time manual download (the "model not found" message has the command).
+# Runs at roughly 10x realtime on the 5080; the very first run spends ~10 s
+# compiling Vulkan shaders, after that it's warm.
 #
 #   yt-transcript <url>                 transcribe with whisper
 #   yt-transcript --captions <url>      grab YouTube's own captions instead
 #                                       (instant, no model; manual first, then
 #                                       auto-generated)
 #   -o DIR      where output lands       [$YT_TRANSCRIPT_DIR or ~/Transcripts]
-#   -m MODEL    ggml model file          [$YT_TRANSCRIPT_MODEL or voxtype's large-v3-turbo]
+#   -m MODEL    ggml model file          [$YT_TRANSCRIPT_MODEL or large-v3-turbo]
 #   -l LANG     spoken language          [en]
 #   --keep      keep the extracted .wav next to the transcript
 #
@@ -23,7 +22,8 @@ set -euo pipefail
 usage() { sed -n '2,/^set -/p' "$0" | sed '$d' | cut -c3-; }
 
 OUT_DIR="${YT_TRANSCRIPT_DIR:-$HOME/Transcripts}"
-MODEL="${YT_TRANSCRIPT_MODEL:-$HOME/.local/share/voxtype/models/ggml-large-v3-turbo.bin}"
+MODEL="${YT_TRANSCRIPT_MODEL:-$HOME/.local/share/yt-transcript/models/ggml-large-v3-turbo.bin}"
+MODEL_URL=https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
 LANG_CODE=en
 CAPTIONS=0
 KEEP=0
@@ -89,7 +89,7 @@ captions() {
 
 transcribe() {
   need whisper-cli "pacman: whisper-cpp ggml-vulkan ggml-cpu"
-  [[ -r "$MODEL" ]] || { echo "model not found: $MODEL (run 'voxtype setup model' or pass -m)" >&2; exit 1; }
+  [[ -r "$MODEL" ]] || { echo "model not found: $MODEL (pass -m, or: curl -fL --create-dirs -o '$MODEL' $MODEL_URL)" >&2; exit 1; }
 
   # The -o template names the file after the title and --print after_move hands
   # back the path yt-dlp actually chose, so nothing has to be guessed here.
