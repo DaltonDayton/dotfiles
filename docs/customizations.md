@@ -23,7 +23,7 @@ stock, where that matters for a review:
 - **dev-envs**: Go, .NET, Node via `omarchy install dev-env`. No mise Python: its shim would shadow the system `python3` that pacman-installed scripts need; Python projects use uv.
 - **font**: CaskaydiaMono Nerd Font (as `omarchy font set` does).
 - **ghostty**: default terminal, font-size 10 and opacity 0.9 layered over Omarchy's config.
-- **hypr-tweaks**: binds SUPER+CTRL+ALT+arrows (move), SUPER+CTRL+arrows (resize 25px, repeating; Left/Right override stock group focus), SUPER+U (focus other monitor), SUPER+R (every monitor back to its workspace 1), F9 hold (dictation). Pins `dwindle.force_split 0`, `input.touchpad.natural_scroll true`, `misc.focus_on_activate false`, `cursor.warp_on_change_workspace 0`. Rules: Firefox opaque on YouTube. Handlers: recentre off-screen floats, pull floats home after monitor reconnect.
+- **hypr-tweaks**: binds SUPER+CTRL+ALT+arrows (move), SUPER+CTRL+arrows (resize 25px, repeating; Left/Right override stock group focus), SUPER+U (focus other monitor), SUPER+R (every monitor back to its workspace 1). Pins `dwindle.force_split 0`, `input.touchpad.natural_scroll true`, `misc.focus_on_activate false`, `cursor.warp_on_change_workspace 0`. Rules: Firefox opaque on YouTube. Handlers: recentre off-screen floats, pull floats home after monitor reconnect.
 - **local-wallpapers**: wallpapers that live on this device only (`~/.config/omarchy/backgrounds/.local`, 65 files tagged per theme in a manifest) behind two Appearance rows, Local Backgrounds and All Local Backgrounds, via `omarchy-bg-local` and two rows `setup` writes into the shared menu extension file (`menu_set`). Replaced the theme-tweaks toolkit on 2026-11-19.
 - **idle-inhibit-audio**: no idle lock while audio plays.
 - **monitors-desktop**: stacked 3440x1440 ultrawides, scale 1 (snapshot of `monitors.lua`); the display panel's saved choices are switched off, so the file alone sets the monitors.
@@ -35,11 +35,11 @@ stock, where that matters for a review:
 - **ssh-pve**: SSH host entry for pve over Tailscale; the address comes from the hand-made `~/.ssh/pve.local`.
 - **unity**: Unity Editor opaque, Neovim as script editor.
 - **unreal**: Unreal/Blender window rules, 10 GB NVIDIA shader cache, nvim-ue.
-- **voxtype**: Claude Haiku cleanup, vocabulary, large-v3-turbo (snapshot of voxtype `config.toml`).
-- **yt-transcript**: YouTube URL to text via whisper.cpp.
+- **dictation**: Hex settings pushed through its CLI (`model_switch_other` = Cohere Transcribe 2 with language `auto`, `labs.model_switch_shortcut` on), 14 vocabulary terms added if missing, ALT+SHIFT+Space swaps the speech model (bound only when `hex` is installed).
+- **yt-transcript**: YouTube URL to text via whisper.cpp; its large-v3-turbo model is a manual download into `~/.local/share/yt-transcript/models/`.
 
 Snapshots (`features/*/upstream`, 3-way merged by `omarchy-diff`): `starship.toml`,
-`hypr/monitors.lua`, `hypr/hyprsunset.conf`, voxtype `config.toml`, bar `Workspaces.qml`
+`hypr/monitors.lua`, `hypr/hyprsunset.conf`, bar `Workspaces.qml`
 (bar-workspaces, currently off the profile).
 
 ## Set through Omarchy commands (not in the repo)
@@ -47,11 +47,11 @@ Snapshots (`features/*/upstream`, 3-way merged by `omarchy-diff`): `starship.tom
 Omarchy knows about these; a reinstall would not. `omarchy-review` diffs the
 shell.json keys every run.
 
-- **Bar** (`omarchy bar set`, Appearance menu, tray right-click): background `glassy`; `bitr0t.system-monitor` widget on the left (chip mode instrument; cpu, memory, k10temp Tctl); elsewhen with five cities, 24h; power `showPercentage`; tray pins steam, discord, NordVPN, wine TSM; `omarchy.tailscale` widget (Tailscale installer); `superwhisper.panel` in tray (Superwhisper installer); dock reduced to `visibility: hidden` (the 4.6 migration default).
-- **Plugins** (`omarchy plugin add`, unsandboxed): `bitr0t.system-monitor` (rmacy/omarchy-system-monitor v1.2.2), `superwhisper-panel`.
+- **Bar** (`omarchy bar set`, Appearance menu, tray right-click): background `glassy`; `bitr0t.system-monitor` widget on the left (chip mode instrument; cpu, memory, k10temp Tctl); elsewhen with five cities, 24h; power `showPercentage`; tray pins steam, discord, NordVPN, wine TSM; `omarchy.tailscale` widget (Tailscale installer); dock reduced to `visibility: hidden` (the 4.6 migration default).
+- **Plugins** (`omarchy plugin add`, unsandboxed): `bitr0t.system-monitor` (rmacy/omarchy-system-monitor v1.2.2).
 - **Themes** (`omarchy theme install`): amekoji, aura, bauhaus, crimson, crimson-gold, dracula, dreamwave, florida-man, lavender, sakura, sakura-mochi, sakurazuki, snow_black. Current: stock catppuccin.
 - **Fonts**: CaskaydiaMono (font feature), ttf-firacode-nerd also installed from the font menu.
-- **Defaults**: agent claude (basics), dictation superwhisper (stock), browser Firefox for http/https/html (stock is Chromium), terminal ghostty (ghostty feature; `omarchy default terminal` writes `~/.config/xdg-terminals.list`).
+- **Defaults**: agent claude (basics), dictation hex (Setup > Defaults > Dictation; stock is superwhisper), browser Firefox for http/https/html (stock is Chromium), terminal ghostty (ghostty feature; `omarchy default terminal` writes `~/.config/xdg-terminals.list`).
 - **Wallpapers for stock catppuccin**: 11 files plus one symlink in `~/.config/omarchy/backgrounds/catppuccin/` (the per-theme user folder Install > Style > Background opens). Moved out of the catppuccin_custom fork, removed 2026-11-19.
 - **Wallpapers for stock nord**: 1 file in `~/.config/omarchy/backgrounds/nord/` (moonlit mountains, added 2026-12-09).
 - **Weather**: set to the home town.
@@ -70,7 +70,7 @@ Config under `~`:
 - `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`: installer lines (the uv installer's `~/.local/bin/env` PATH script, left after its binaries were removed for the packaged uv; Unity CLI PATH).
 - `~/.config/wireplumber/wireplumber.conf.d/`: `bluetooth-a2dp-autoconnect.conf`, `kef-lsx-no-suspend.conf` (KEF LSX II LT firmware stops on suspend).
 - `~/.config/omarchy/branding/about.txt`, `screensaver.txt`.
-- `~/.XCompose`, GTK bookmarks (Downloads, Projects, Pictures, Videos, the 4TB disk; Folio shows them as pinned folders), leftover Nautilus dconf prefs (Nautilus left with 4.6), scheme handlers from installers (claude-cli, curseforge, unityhub, superwhisper).
+- `~/.XCompose`, GTK bookmarks (Downloads, Projects, Pictures, Videos, the 4TB disk; Folio shows them as pinned folders), leftover Nautilus dconf prefs (Nautilus left with 4.6), scheme handlers from installers (claude-cli, curseforge, unityhub).
 - Desktop files: Blender tarball (`~/software`, `~/.local/bin/blender`), Unity Hub/Editor, 6 Steam shortcuts.
 
 System (`/etc`, services):
@@ -85,7 +85,7 @@ System (`/etc`, services):
 
 Packages outside any feature: CurseForge, discover-overlay-git, gameconqueror/scanmem, vulkan-tools, bob, git-lfs, android-tools (+ udev, adbusers), freerdp, yazi, openbsd-netcat, graphify; stock `linux` kernel kept beside linux-omarchy on purpose (decided 2026-11-19): a boot fallback and a way to rule the Omarchy kernel in or out of the hard-reset investigation. Switch with `omarchy kernel set`. Cost: NVIDIA dkms and initramfs build twice per kernel update.
 
-Services: `voxtype.service` disabled 2026-11-18 (was holding 1.5 GB of VRAM beside Superwhisper, the default). The voxtype feature stays for its config and the whisper model yt-transcript reads.
+Dictation (2026-12-19): Hex is the default and the only backend installed, on stock keys (Alt+Space toggle, Right Alt hold). The dictation feature owns the settings and vocabulary; Cohere Transcribe 2 was downloaded by hand beside Parakeet Unified English. Voxtype and Superwhisper were uninstalled through Remove > Dictation and their data deleted. Left from Superwhisper's installer, kept until it is known whether Hex needs them: `environment.d/90-superwhisper-accessibility.conf`, `--force-renderer-accessibility` in `chromium-flags.conf`, gsettings `toolkit-accessibility=true`.
 
 ## Laptop profile differences
 

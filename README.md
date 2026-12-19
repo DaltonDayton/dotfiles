@@ -90,9 +90,10 @@ the repo does not own, with the version it was last reviewed against.
 - **Location and pve address:** `~/.config/nightlight/location` with one line `<lat> <lon>` for
   `nightlight-sunset`, and `~/.ssh/pve.local` with `HostName <pve's Tailscale address>` for `ssh-pve`.
   Both stay out of the repo.
-- **Dictation:** `omarchy voxtype install`, then `sudo voxtype setup gpu --enable` (Omarchy's install
-  tries this but ignores a failure). The `voxtype` feature owns the config (large-v3-turbo, which the
-  desktop's `yt-transcript` shares, plus LLM cleanup), so don't use `omarchy voxtype model`.
+- **Dictation:** Setup > Defaults > Dictation > Hex, then `./install.sh` (the `dictation` feature
+  applies the settings and vocabulary) and `hex model install cohere_transcribe_2` for the second
+  model, which also selects it; Alt+Shift+Space swaps back.
+- **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
   monitors in its settings). Not hyprmoncfg: applying a layout from it writes its own workspace
