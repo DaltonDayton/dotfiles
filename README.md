@@ -96,7 +96,15 @@ the repo does not own, with the version it was last reviewed against.
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
-  monitors in its settings). Not hyprmoncfg: applying a layout from it writes its own workspace
+  monitors in its settings).
+  `omarchy plugin add https://github.com/navjottomer/omarchy-printer.git` (printer and scanner
+  widget; lives in the tray drawer).
+  `omarchy plugin add https://github.com/tornikegomareli/omarchy-spaces.git --enable` (workspace
+  switcher that replaces the stock one: `omarchy plugin disable omarchy.workspaces`, then
+  `omarchy bar set tornikegomareli.spaces perMonitor true --json` and `showApps hoverOnly`).
+  `omarchy plugin add https://github.com/SirJul1337/omarchy-lock-explorer.git --enable` (replaces
+  the stock lock screen and disables `omarchy.lock`; pick a design with `omarchy-shell lock explore`.
+  Remove it with its own `extras/remove.sh`, which hands the lock back to stock first). Not hyprmoncfg: applying a layout from it writes its own workspace
   rules and a loader into `hyprland.lua` that override `monitors.lua`. Edit the feature file instead.
 - **Tray pins** (desktop): pin Steam, Discord, NordVPN from the tray itself.
 - **Battle.net:** `omarchy install gaming battlenet` before enabling `battlenet-tsm`.
