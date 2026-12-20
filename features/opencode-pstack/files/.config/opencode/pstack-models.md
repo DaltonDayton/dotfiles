@@ -1,11 +1,11 @@
-# pstack model configuration (OpenCode 2)
+# pstack model configuration (OpenCode 2, Google AI Ultra only)
 # budget: medium (high)
 feature, refactoring: google-ai-plan/gemini-4-neon#high
 bug-fix: google-ai-plan/gemini-4-neon#high
-perf-issue: openai/gpt-6.3-astra#high
+perf-issue: google-ai-plan/gemini-4-neon#high
 hillclimb: google-ai-plan/gemini-4-neon#high
-judgment and prose: opencode/claude-sonnet-5-5#high
-arena runners: google-ai-plan/gemini-4-neon#high, openai/gpt-6.3-astra#high, opencode/claude-sonnet-5-5#high
-arena cross-judge pool: openai/gpt-6.3-astra#high, google-ai-plan/gemini-4-neon#high, opencode/claude-opus-5-5#high
-swarm workers: google-ai-plan/gemini-4-neon#medium
-interrogate reviewers: google-ai-plan/gemini-4-neon#high, openai/gpt-6.3-astra#high, opencode/claude-sonnet-5-5#high
+judgment and prose: google-ai-plan/gemini-4-neon#high
+arena runners: google-ai-plan/gemini-4-neon#high, google-ai-plan/gemini-4-hydrogen#high
+arena cross-judge pool: google-ai-plan/gemini-4-hydrogen#high, google-ai-plan/gemini-4-neon#high
+swarm workers: google-ai-plan/gemini-4-carbon#medium
+interrogate reviewers: google-ai-plan/gemini-4-neon#high, google-ai-plan/gemini-4-hydrogen#high
