@@ -31,7 +31,8 @@
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
   "editorMode": "vim",
+  "autoCompactEnabled": true,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
-  "autoCompactEnabled": false
+  "skipWorkflowUsageWarning": true
 }
