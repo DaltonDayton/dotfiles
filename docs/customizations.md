@@ -35,7 +35,7 @@ stock, where that matters for a review:
 - **ssh-pve**: SSH host entry for pve over Tailscale; the address comes from the hand-made `~/.ssh/pve.local`.
 - **unity**: Unity Editor opaque, Neovim as script editor.
 - **unreal**: Unreal/Blender window rules, 10 GB NVIDIA shader cache, nvim-ue.
-- **dictation**: Hex settings pushed through its CLI (Parakeet Ultra with language `auto` as the dictation model and its Labs toggle, `model_switch_other` = Cohere Transcribe 2 with language `auto`, `labs.model_switch_shortcut` on; a model is only selected once downloaded), 15 vocabulary terms and their misheard spellings added if missing, ALT+SHIFT+Space swaps the speech model (bound only when `hex` is installed).
+- **dictation**: Hex settings pushed through its CLI (Parakeet Ultra with language `auto` as the dictation model and its Labs toggle, `model_switch_other` = Cohere Transcribe 2 with language `auto`, `labs.model_switch_shortcut` on; a model is only selected once downloaded), 16 vocabulary terms and their misheard spellings added if missing, ALT+SHIFT+Space swaps the speech model (bound only when `hex` is installed).
 - **yt-transcript**: YouTube URL to text via whisper.cpp; its large-v3-turbo model is a manual download into `~/.local/share/yt-transcript/models/`.
 
 Snapshots (`features/*/upstream`, 3-way merged by `omarchy-diff`): `starship.toml`,
