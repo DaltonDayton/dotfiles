@@ -1,0 +1,32 @@
+# Undoes setup: drops only our instruction paths from opencode.json (removing
+# the instructions key if empty) and removes the pstack plugin if installed.
+if command -v opencode >/dev/null; then
+  plugin='github:michael-denyer/pstack-claude#main'
+  cfg="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+  drop='["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]'
+
+  if [[ -f $cfg ]]; then
+    cur=$(jq -c -S . "$cfg")
+    next=$(jq -c -S --argjson drop "$drop" '
+      if has("instructions") then
+        .instructions = ((.instructions // []) - $drop)
+        | if (.instructions | length) == 0 then del(.instructions) else . end
+      else . end
+    ' <<<"$cur")
+    if [[ $cur != "$next" ]]; then
+      tmp=$(mktemp)
+      jq --argjson drop "$drop" '
+        if has("instructions") then
+          .instructions = ((.instructions // []) - $drop)
+          | if (.instructions | length) == 0 then del(.instructions) else . end
+        else . end
+      ' <<<"$cur" > "$tmp"
+      cat "$tmp" > "$cfg" && rm "$tmp"
+      say "opencode: removed pstack instructions from $cfg"
+    fi
+  fi
+
+  if opencode plugin list 2>/dev/null | grep -qF -- "$plugin"; then
+    run opencode plugin remove "$plugin"
+  fi
+fi

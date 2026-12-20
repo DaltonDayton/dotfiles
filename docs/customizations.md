@@ -16,7 +16,7 @@ stock, where that matters for a review:
 - **bar-tweaks**: clock format `ddd d MMM HH:mm`, battery percentage.
 - **basics**: git `[include]` (delta as pager, with line numbers and n/N navigation), lazygit diffs through delta, bash aliases, starship SSH hostname, Claude as agent, screensaver off, shell font size, omarchy-review hook, playerctl, git-delta.
 - **battlenet-tsm**: TSM in its own Wine prefix with Battle.net, floating right on slot 4 of the bottom monitor; WoW fullscreen on the games workspace.
-- **claude**: global CLAUDE.md, rules, stack notes.
+- **opencode-pstack**: OpenCode 2 pstack workflow (`github:michael-denyer/pstack-claude#main` plugin), balanced model routing (`~/.config/opencode/pstack-models.md`), and minimal Omarchy OS/browser rules (`~/.config/opencode/omarchy.md`) wired into `opencode.json`. Replaces the `claude` feature on desktop.
 - **cursor-bibata**: Bibata-Modern-Ice cursor (env in `hypr.lua`).
 - **desktop-extras**: nfs-utils for `/mnt/stash`, ASMedia USB4 udev fix.
 - **firefox-session**: menu Reboot, Reboot to BIOS (Alt on Reboot), Shutdown and Logout run `firefox-session exit`, which records where the Firefox windows and the herdr terminal sit, quits Firefox with its own Ctrl+Q sent through Hyprland (stock closes windows one by one, and Firefox then restores only the last; a signal kills it and it comes back from a stale recovery file), then hands over to `omarchy system`. A shutdown that skips the menu (the updater's reboot prompt, `omarchy system reboot`) still closes window by window, so login first runs `firefox-session repair`: windows Firefox recorded as closed in the session's last 5 seconds are moved back to the open set in `sessionstore.jsonlz4`, after a dated copy is taken. Login then runs `firefox-session restore`: opens Firefox and herdr and puts each window back on its workspace, in order and at its width. A window is recognised by its tab set, read from the Firefox session file, so a changed active tab does not lose its spot; what it saw goes to `~/.local/state/firefox-session/restore.log`. `setup` turns off the Ctrl+Q confirmation (`browser.warnOnQuitShortcut` in the profile's `user.js`), which would stall the quit. An hourly user timer keeps 3 days of session-file copies in `~/.local/state/firefox-session/backups`; a 10-minute one re-records the window layout while Firefox is open, so a shutdown that skipped the menu restores a recent one.
@@ -93,8 +93,8 @@ The sections above describe the desktop. The laptop (single 3200x2000 panel, sca
 Intel Arc) follows it except here. Brought level with the desktop on 2026-12-08,
 omarchy 4.6.0-1.
 
-- **Features only here**: lid-hibernate (suspend, then hibernate after 60 min).
-- **Desktop features not here**: battlenet-tsm, desktop-extras, monitors-desktop, openrgb, overlayed, restore-after-reconnect, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
+- **Features only here**: claude, lid-hibernate (suspend, then hibernate after 60 min).
+- **Desktop features not here**: battlenet-tsm, desktop-extras, monitors-desktop, opencode-pstack, openrgb, overlayed, restore-after-reconnect, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
 - **local-wallpapers**: enabled, folder and manifest empty until wallpapers are copied over by hand.
 - **Bar**: background `none`, same Elsewhen cities; system monitor shows cpu and memory only (no k10temp); no tray pins, no tailscale widget, no `omarchy.camera` widget (stock carries one since 4.6); `superwhisper.panel` in tray; dock `visibility: hidden` as on the desktop; `io.voxtype.settings` in `plugins`.
 - **Themes**: rose-pine-dark current. Installed extras: bauhaus, ghost-pastel, rose-pine-dark, rose-pine-moon, void.

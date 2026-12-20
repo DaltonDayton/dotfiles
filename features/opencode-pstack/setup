@@ -1,0 +1,29 @@
+# Installs the OpenCode 2 pstack plugin and wires our instruction files into
+# opencode.json, preserving unrelated settings and staying quiet on reruns.
+if command -v opencode >/dev/null; then
+  plugin='github:michael-denyer/pstack-claude#main'
+  cfg="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+  want='["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]'
+
+  if ! opencode plugin list 2>/dev/null | grep -qF -- "$plugin"; then
+    run opencode plugin add "$plugin"
+  fi
+
+  mkdir -p "$(dirname "$cfg")"
+  if [[ -f $cfg ]]; then
+    cur=$(jq -c -S . "$cfg")
+  else
+    cur='{"$schema":"https://opencode.ai/config.json"}'
+  fi
+  next=$(jq -c -S --argjson want "$want" '
+    .instructions = ((.instructions // []) + ($want - (.instructions // [])))
+  ' <<<"$cur")
+  if [[ ! -f $cfg || $cur != "$next" ]]; then
+    tmp=$(mktemp)
+    jq --argjson want "$want" '
+      .instructions = ((.instructions // []) + ($want - (.instructions // [])))
+    ' <<<"$cur" > "$tmp"
+    cat "$tmp" > "$cfg" && rm "$tmp"
+    say "opencode: wired pstack instructions in $cfg"
+  fi
+fi
