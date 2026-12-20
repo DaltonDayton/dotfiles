@@ -245,10 +245,12 @@ printf '#!/bin/bash\necho "$*" > "$STUB_OMARCHY"\n' > "$tmp/bin/omarchy"
 chmod +x "$tmp/bin/omarchy"
 export STUB_OMARCHY=$tmp/omarchy.args
 win 0xe com.mitchellh.ghostty "shell" | clients
+echo '{"firefox":["kept"]}' > "$state/snapshot.json"
 for action in reboot firmware shutdown logout; do
   rm -f "$STUB_OMARCHY"; "$script" exit "$action" 2>/dev/null
   check "exit $action hands off to omarchy system $action" is "$(cat "$STUB_OMARCHY" 2>/dev/null)" "system $action"
 done
+check "exit with Firefox closed: the snapshot is kept" is "$(jq -c .firefox "$state/snapshot.json")" '["kept"]'
 rm -f "$STUB_OMARCHY"
 check "exit with an unknown action fails" bash -c '! "$0" exit hibernate 2>/dev/null' "$script"
 check "and hands nothing off" test ! -e "$STUB_OMARCHY"

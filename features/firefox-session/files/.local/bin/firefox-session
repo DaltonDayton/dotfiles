@@ -319,8 +319,10 @@ place() { # put the windows that are open now back where the snapshot has them
 quit() {
   local all addr pid state
   all=$(clients)
+  # Firefox already closed: a snapshot now would replace its layout with none.
+  jq -e 'any(.[]; .class == "firefox")' <<<"$all" >/dev/null || return 0
   snapshot "$all"
-  read -r addr pid < <(jq -r 'first(.[] | select(.class == "firefox") | "\(.address) \(.pid)") // empty' <<<"$all") || return 0
+  read -r addr pid < <(jq -r 'first(.[] | select(.class == "firefox") | "\(.address) \(.pid)")' <<<"$all")
   # Down and up apart: Hyprland's one-shot shortcut can leave the key held.
   for state in down up; do
     dispatch "hl.dsp.send_key_state({ mods = \"CTRL\", key = \"Q\", state = \"$state\", window = \"address:$addr\" })"
