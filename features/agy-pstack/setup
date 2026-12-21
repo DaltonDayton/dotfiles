@@ -1,0 +1,13 @@
+# Installs the pstack plugin for Antigravity. open-pstack stages a copy of the
+# plugin without its agents (agy bills plugin agents at the custom-agent rate)
+# and hands it to `agy plugin install`. The plugin's SessionStart hook reads
+# the linked ~/.gemini/config/pstack-models.md.
+if command -v agy >/dev/null; then
+  if ! agy plugin list 2>/dev/null | grep -q '^- pstack '; then
+    if command -v npx >/dev/null; then
+      run npx -y open-pstack --only agy --yes
+    else
+      say "note: npx is missing, so pstack was not installed for agy. Install node, then rerun"
+    fi
+  fi
+fi

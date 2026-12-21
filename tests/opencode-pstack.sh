@@ -57,9 +57,9 @@ scenario() { # <setup|off> <has_opencode:1|0> <plugins_list> <initial_json|MISSI
 }
 
 base_json='{"$schema":"https://opencode.ai/config.json","autoupdate":false}'
-synced_json='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]}'
+synced_json='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/.config/opencode/pstack-models.md"]}'
 extra_json='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/custom.md"]}'
-extra_synced='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/custom.md","~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]}'
+extra_synced='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/custom.md","~/.config/opencode/pstack-models.md"]}'
 
 out=$(scenario setup 1 "No plugins found" "$base_json")
 check "fresh setup adds plugin" "$(grep -c "^run: opencode plugin add $PLUGIN$" <<<"$out")" "1"
@@ -72,8 +72,14 @@ check "rerun setup keeps json" "$(tail -1 <<<"$out")" "JSON:$synced_json"
 out=$(scenario setup 1 "$PLUGIN" "$extra_json")
 check "setup preserves existing instructions" "$(tail -1 <<<"$out")" "JSON:$extra_synced"
 
+legacy_json='{"$schema":"https://opencode.ai/config.json","autoupdate":false,"instructions":["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]}'
+out=$(scenario setup 1 "$PLUGIN" "$legacy_json")
+check "setup drops the retired omarchy.md entry" "$(tail -1 <<<"$out")" "JSON:$synced_json"
+out=$(scenario off 1 "$PLUGIN" "$legacy_json")
+check "off still drops a leftover omarchy.md entry" "$(tail -1 <<<"$out")" "JSON:$base_json"
+
 out=$(scenario setup 1 "No plugins found" MISSING)
-check "setup creates missing opencode.json" "$(tail -1 <<<"$out")" 'JSON:{"$schema":"https://opencode.ai/config.json","instructions":["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]}'
+check "setup creates missing opencode.json" "$(tail -1 <<<"$out")" 'JSON:{"$schema":"https://opencode.ai/config.json","instructions":["~/.config/opencode/pstack-models.md"]}'
 
 out=$(scenario setup 0 "" "$base_json")
 check "setup skips cleanly when opencode missing" "$(grep -v '^JSON:' <<<"$out")" ""

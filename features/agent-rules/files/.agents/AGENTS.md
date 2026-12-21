@@ -1,3 +1,5 @@
+<!-- Your instructions for every coding agent. Omarchy links this file into each agent harness (Claude Code, Codex, Pi, OpenCode, and the rest), so what you write here applies to all of them. -->
+
 # Omarchy machine conventions
 
 - Packages: use `omarchy pkg add`, `omarchy pkg aur add`, and `omarchy pkg drop` instead of raw `pacman`, `yay`, or `paru`. When sudo is needed, hand the user the `omarchy pkg` command to run.
