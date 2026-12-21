@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# omarchy:summary=Record dictation using Hex
+# omarchy:args=<start|stop|toggle>
+
+# Hex's control commands exit 3 when no Hex is running and never launch it.
+not_running=3
+no_speech=4
+
+# Prints what Hex is recording ("none" when idle); fails when Hex doesn't answer.
+hex_capture() {
+  local status
+  status=$(hex status --json 2>/dev/null) || return 1
+  jq -er '.capture.recording // "none"' <<< "$status"
+}
+
+hex_recording() {
+  [[ $(hex_capture) == "dictation" ]]
+}
+
+hex_idle() {
+  local capture
+  capture=$(hex_capture) && [[ $capture != "dictation" ]]
+}
+
+start() {
+  hex dictation start
+  local result=$?
+  if (( result == not_running )); then
+    hex start >/dev/null && hex dictation start
+  else
+    return "$result"
+  fi
+}
+
+# Differs from Omarchy's adapter in this function only. Hex pastes the transcript
+# itself, so it puts the clipboard back afterwards and its paste features apply.
+# Omarchy's adapter takes the text with --print and pastes it through wl-copy,
+# which leaves the dictation on the clipboard. Hex's paste_with_shift setting
+# covers the reason for that: it sends Ctrl+Shift+V, which terminals accept.
+# Always send the stop: Hex
+# runs commands in order, but its status reports a recording only ~150ms after
+# it starts, so a quick push-to-talk tap would otherwise leave it recording.
+stop() {
+  local result error
+  if omarchy-cmd-missing hex; then
+    return 0
+  fi
+  # Hold Hex's message back until it turns out to be a real failure. Without a
+  # temporary file, still send the stop and let the message through.
+  error=$(mktemp 2>/dev/null) || error=""
+  hex dictation stop >/dev/null 2>"${error:-/dev/stderr}"
+  result=$?
+  if (( result == no_speech || result == not_running )) || { (( result != 0 )) && hex_idle; }; then
+    # Nothing heard, Hex not running, or Hex confirms nothing is recording.
+    result=0
+  elif (( result != 0 )) && [[ -n $error ]]; then
+    cat "$error" >&2
+  fi
+  [[ -z $error ]] || rm -f "$error"
+  return "$result"
+}
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
+  toggle)
+    if hex_recording; then
+      stop
+    else
+      start
+    fi
+    ;;
+  *) echo "Usage: omarchy dictation hex <start|stop|toggle>" >&2; exit 1 ;;
+esac

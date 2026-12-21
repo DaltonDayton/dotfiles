@@ -92,7 +92,7 @@ the repo does not own, with the version it was last reviewed against.
   Both stay out of the repo.
 - **Dictation:** Setup > Defaults > Dictation > Hex, then `./install.sh` (the `dictation` feature
   applies the settings and vocabulary and names the models it could not select). Download those,
-  `hex model install parakeet_ultra` and `hex model install cohere_transcribe_2`, and rerun it.
+  `hex model install parakeet_unified_en` and `hex model install cohere_transcribe_2`, and rerun it.
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
