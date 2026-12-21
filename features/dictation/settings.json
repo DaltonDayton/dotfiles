@@ -1,7 +1,8 @@
 {
-  "transcription.model": "parakeet_ultra",
-  "transcription.language": "auto",
+  "transcription.model": "parakeet_unified_en",
+  "transcription.language": "en",
   "labs.parakeet_ultra": true,
   "model_switch_other": { "model": "cohere_transcribe_2", "language": "auto" },
-  "labs.model_switch_shortcut": true
+  "labs.model_switch_shortcut": true,
+  "paste_with_shift": true
 }
