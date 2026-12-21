@@ -1,0 +1,10 @@
+# Omarchy links ~/.agents/AGENTS.md into each harness it finds. Ask it again
+# when a harness that is present lacks the link, for example right after the
+# old claude feature gave up ~/.claude/CLAUDE.md.
+if command -v omarchy >/dev/null; then
+  need=0
+  for t in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/config/AGENTS.md" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"; do
+    [[ -d $(dirname "$t") && ! $t -ef $HOME/.agents/AGENTS.md ]] && need=1
+  done
+  if (( need )); then run omarchy agent instructions; fi
+fi

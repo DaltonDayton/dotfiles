@@ -8,7 +8,9 @@ ghostty
 local-wallpapers
 cursor-bibata
 idle-inhibit-audio
-claude
+agent-rules
+claude-pstack
+agy-pstack
 ssh-pve
 nvim
 dev-envs

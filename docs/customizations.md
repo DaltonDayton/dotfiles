@@ -96,8 +96,8 @@ The sections above describe the desktop. The laptop (single 3200x2000 panel, sca
 Intel Arc) follows it except here. Brought level with the desktop on 2026-12-08,
 omarchy 4.6.0-1.
 
-- **Features only here**: claude, lid-hibernate (suspend, then hibernate after 60 min).
-- **Desktop features not here**: agent-rules, agy-pstack, battlenet-tsm, claude-pstack, desktop-extras, monitors-desktop, opencode-pstack, openrgb, overlayed, restore-after-reconnect, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
+- **Features only here**: lid-hibernate (suspend, then hibernate after 60 min).
+- **Desktop features not here**: battlenet-tsm, desktop-extras, monitors-desktop, opencode-pstack, openrgb, overlayed, restore-after-reconnect, unity, unreal, yt-transcript. Hardware or apps this machine does not have.
 - **local-wallpapers**: enabled, folder and manifest empty until wallpapers are copied over by hand.
 - **Bar**: background `none`, same Elsewhen cities; system monitor shows cpu and memory only (no k10temp); no tray pins, no tailscale widget, no `omarchy.camera` widget (stock carries one since 4.6); `superwhisper.panel` in tray; dock `visibility: hidden` as on the desktop; `io.voxtype.settings` in `plugins`.
 - **Themes**: rose-pine-dark current. Installed extras: bauhaus, ghost-pastel, rose-pine-dark, rose-pine-moon, void.
