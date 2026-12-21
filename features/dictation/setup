@@ -49,4 +49,16 @@ else
       run hex vocabulary add "$term"
     fi
   done < "$FEATURE/vocabulary"
+
+  # Hex imports its config only from inside ~/.config/hex, so a link out to the
+  # repo is refused and the file is copied. The step is added to the default
+  # mode without touching the replacements or steps set in Hex's window.
+  config=$HOME/.config/hex/hex.config.ts
+  if ! cmp -s "$FEATURE/hex.config.ts" "$config"; then
+    [[ -d ${config%/*} ]] || run hex commands init
+    run install -m 644 "$FEATURE/hex.config.ts" "$config"
+  fi
+  mode=$(hex settings get dictation_processing.default_mode --json | jq -c '.settings[0].value')
+  jq -e '.transformations | index("dotfiles")' <<<"$mode" >/dev/null ||
+    run hex settings set dictation_processing.default_mode "$(jq -c '.transformations += ["dotfiles"]' <<<"$mode")"
 fi
