@@ -1,4 +1,4 @@
--- == Alt+Shift+Space swaps Hex's speech model
+-- == Alt+Shift+Space swaps Hex's speech model, F9 starts and stops Annotate
 -- Dictation itself stays on Omarchy's keys (Alt+Space toggle, Right Alt hold).
 -- Hex leaves its own shortcuts unbound on Omarchy, so its model swap (the
 -- current model and the one saved in model_switch_other) is bound here. The
@@ -6,6 +6,9 @@
 if o.cmd_present("hex") then
   o.bind("ALT + SHIFT + SPACE", "Swap dictation model",
     [[notify-send -t 3000 Hex "$(hex model switch 2>&1 | cut -d';' -f1)"]])
+  -- Annotate (screen recording with drawing and narration) starts and stops
+  -- on F9, the key Hex names for it but cannot bind itself here.
+  o.bind("F9", "Hex Annotate", "hex annotate toggle")
 end
 
 -- == Dictation keys let Hex paste
