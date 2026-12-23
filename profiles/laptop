@@ -10,6 +10,7 @@ cursor-bibata
 idle-inhibit-audio
 agent-rules
 claude-pstack
+teach-skill
 agy-pstack
 ssh-pve
 nvim
