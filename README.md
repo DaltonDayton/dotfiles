@@ -93,6 +93,19 @@ the repo does not own, with the version it was last reviewed against.
 - **Dictation:** Setup > Defaults > Dictation > Hex, then `./install.sh` (the `dictation` feature
   applies the settings and vocabulary and names the models it could not select). Download those,
   `hex model install parakeet_unified_en` and `hex model install cohere_transcribe_2`, and rerun it.
+- **Claude Code settings:** `~/.claude/settings.json` stays out of the repo because Claude Code
+  rewrites it (model changes, plugin installs). Merge these keys into it by hand, then run
+  `herdr integration install claude`, which adds the `SessionStart` hook and its script:
+  ```json
+  {
+    "permissions": { "deny": ["AskUserQuestion"] },
+    "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+    "outputStyle": "Concise",
+    "editorMode": "vim",
+    "theme": "auto",
+    "timeFormat": "24-hour"
+  }
+  ```
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
