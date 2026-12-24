@@ -1,5 +1,5 @@
 # Registers the chrome-devtools MCP server for Claude Code (user scope) on the
-# same Chromium class the linked playwright cli config uses, which the
+# same Chromium class the linked playwright-cli config uses, which the
 # special-workspaces feature parks on special:playwright. ~/.claude.json is
 # Claude Code's own file, so it is read to compare and changed through claude.
 if command -v claude >/dev/null; then
