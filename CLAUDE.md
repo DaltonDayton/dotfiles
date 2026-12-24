@@ -67,4 +67,4 @@ mistake can't happen.
 | No mise Python (it shadows the system `python3`) | `tests/dev-envs.sh` |
 | A failing `setup` or `off` command stops the install | `run_script` in `install.sh` |
 | State docs current, maps have a `desc`, window titles and other personal data stay out of commits | nothing: this file |
-| Wait for a go, no unasked changes or reverts, report only what was observed, simplest approach first | nothing: `~/.agents/AGENTS.md` |
+| Wait for a go, no unasked changes or reverts, report only what was observed, simplest approach first, check an off-topic message is in the right chat | nothing: `~/.agents/AGENTS.md` |
