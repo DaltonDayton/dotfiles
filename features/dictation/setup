@@ -1,18 +1,27 @@
 # Hex keeps settings and vocabulary in its own store and rewrites them from its
-# window, so they are pushed through its CLI instead of linked. Installing Hex
-# stays with Omarchy's menu: it needs sudo and picks the default backend.
+# window, so they are pushed through its CLI instead of linked. A machine
+# without Hex gets it the way Omarchy's menu installs it (Setup > Defaults >
+# Dictation > Hex), which also makes it the dictation backend and starts it.
 settings=$FEATURE/settings.json
+if ! command -v hex >/dev/null && command -v omarchy >/dev/null; then
+  run omarchy default dictation hex
+fi
 if ! command -v hex >/dev/null; then
   say "note: Hex isn't installed. Setup > Defaults > Dictation > Hex, then rerun"
 elif ! hex status >/dev/null 2>&1; then
   say "note: Hex isn't running, so its settings were not checked. hex start, then rerun"
 else
-  # Models are never downloaded unasked. Until the dictation model is on this
-  # machine, the model already in use stays.
-  models=$(hex model list --json)
+  # The two models settings.json names are downloaded when missing. Installing
+  # a model also selects it, so the dictation model goes last. If a download
+  # fails, the model already in use stays and the rest still applies.
   downloaded() { jq -e --arg m "$1" '.models[] | select(.id == $m) | .installed' <<<"$models" >/dev/null; }
   model=$(jq -r '."transcription.model"' "$settings")
   other=$(jq -r '.model_switch_other.model' "$settings")
+  models=$(hex model list --json)
+  for m in "$other" "$model"; do
+    downloaded "$m" || run hex model install "$m" || say "note: could not download $m. hex model install $m, then rerun"
+  done
+  models=$(hex model list --json)
   want=$(jq -S -c . "$settings")
   downloaded "$model" || want=$(jq -S -c 'del(."transcription.model", ."transcription.language")' <<<"$want")
   # The swap key trades the two models' places, which is not a difference.
@@ -25,9 +34,6 @@ else
     jq -S -c -s 'map(.settings[] | {(.key): .value}) | add')
   if [[ $current != "$want" && $current != "$swapped" ]]; then
     run hex settings apply - <<<"$want"
-    for m in "$model" "$other"; do
-      downloaded "$m" || say "note: $m is not downloaded. hex model install $m (it also selects it), then rerun"
-    done
   fi
 
   # Lines are "term" or "term: spelling, spelling" (what Hex hears instead).

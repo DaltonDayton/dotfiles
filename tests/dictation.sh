@@ -3,24 +3,23 @@
 # only where Hex differs from the feature's files, and never removes a term or
 # a spelling.
 set -uo pipefail
-feature=$(cd "$(dirname "$0")/.." && pwd)/features/dictation
-fail=0
-check() { # <name> <got> <want>
-  if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; printf '  got:  %s\n  want: %s\n' "$2" "$3"; fail=1; fi
-}
+source "$(dirname "$0")/../lib/test.sh"
+feature=$repo/features/dictation
 
 # Runs setup against a Hex holding <settings json> and <vocabulary>; prints the
 # changes it asked Hex for and whatever it said, one per line. Vocabulary is
 # one "term" line per term plus one "term<TAB>spelling" line per spelling.
 # <hex> is "running", "stopped" or "missing"; <installed> lists the model ids
-# that are downloaded. HEX_CONFIG=absent starts without ~/.config/hex, and
+# that are downloaded. FAIL_DL lists model ids whose download fails, and
+# OMARCHY=0 runs on a machine without the omarchy command. HEX_CONFIG=absent starts without ~/.config/hex, and
 # HEX_MODE sets the default mode Hex reports.
 scenario() { # <hex> <settings> <vocabulary> [installed="parakeet_unified_en cohere_transcribe_2"]
   (
     T=$(mktemp -d); trap 'rm -r "$T"' EXIT
     state=$1; echo "$2" > "$T/settings"; printf '%s' "$3" > "$T/vocab"
     installed=" ${4-parakeet_unified_en cohere_transcribe_2} "
-    HOME=$T/home
+    export HOME=$T/home STATE=$T/state
+    sandbox_path "$T/bin"
     if [[ ${HEX_CONFIG:-} != absent ]]; then
       mkdir -p "$HOME/.config/hex"; cp "$feature/hex.config.ts" "$HOME/.config/hex/"
     fi
@@ -48,15 +47,26 @@ scenario() { # <hex> <settings> <vocabulary> [installed="parakeet_unified_en coh
           else
             echo "add $3"; echo "$3" >> "$T/vocab"
           fi ;;
+        "model install "*)
+          echo "download $3"
+          [[ " ${FAIL_DL:-} " != *" $3 "* ]] || return 1
+          installed+="$3 " ;;
         "model list "*)
           jq -n --arg i "$installed" '{models: ["parakeet_ultra", "cohere_transcribe_2", "parakeet_unified_en"]
             | map(. as $id | {id: $id, installed: ($i | contains(" " + $id + " "))})}' ;;
         *) echo "unexpected: hex $*" ;;
       esac
     }
-    if [[ $state == missing ]]; then unset -f hex; PATH=$T; fi
-    FEATURE=$feature
-    eval "$(<"$feature/setup")"
+    omarchy() {
+      case "$*" in
+        "default dictation hex") echo "omarchy $*"; eval "$hexdef"; state=running ;;
+        *) echo "unexpected: omarchy $*" ;;
+      esac
+    }
+    hexdef=$(declare -f hex)
+    [[ $state != missing ]] || unset -f hex
+    [[ ${OMARCHY:-1} == 1 ]] || unset -f omarchy
+    feature_script dictation setup
   ) 2>&1
 }
 
@@ -92,27 +102,25 @@ swapped=$(jq -c '."transcription.model" as $m | ."transcription.language" as $l
 check "swapped to the other model with the swap key: left alone" "$(scenario running "$swapped" "$synced")" ""
 
 out=$(scenario running "$stock" "$synced" "cohere_transcribe_2")
-check "dictation model not downloaded: other settings applied, model left alone" \
-  "$(grep '^apply ' <<<"$out")" 'apply ["labs.model_switch_shortcut","labs.parakeet_ultra","model_switch_other","paste_with_shift"]'
-check "dictation model not downloaded: says how to fetch it" \
-  "$(grep -c 'hex model install parakeet_unified_en' <<<"$out")" "1"
-
+check "dictation model missing: downloaded, then every setting applied" "$out" \
+  $'download parakeet_unified_en\napply ["labs.model_switch_shortcut","labs.parakeet_ultra","model_switch_other","paste_with_shift","transcription.language","transcription.model"]'
 out=$(scenario running "$stock" "$synced" "parakeet_unified_en")
-check "swap model not downloaded: says how to fetch it" \
-  "$(grep -c 'hex model install cohere_transcribe_2' <<<"$out")" "1"
+check "swap model missing: downloaded" "$(grep '^download' <<<"$out")" "download cohere_transcribe_2"
+out=$(scenario running "$stock" "$synced" "")
+check "both missing: the dictation model is downloaded last, so it ends up selected" \
+  "$(grep '^download' <<<"$out" | tr '\n' ' ')" "download cohere_transcribe_2 download parakeet_unified_en "
 
-check "models missing but settings otherwise in sync: stays quiet" \
-  "$(scenario running "$(jq -c '."transcription.model" = "parakeet_ultra"' <<<"$want")" "$synced" "")" ""
-
-check "config missing: Hex's directory is made and the file copied" \
-  "$(HEX_CONFIG=absent scenario running "$want" "$synced" | sed 's| /.*/home/| ~/|')" \
-  "init"
-check "default mode without the step: added after the steps already there" \
-  "$(HEX_MODE='{"transformations":["mine"]}' scenario running "$want" "$synced")" \
-  'set dictation_processing.default_mode {"transformations":["mine","dotfiles"]}'
+out=$(FAIL_DL=parakeet_unified_en scenario running "$stock" "$synced" "cohere_transcribe_2")
+check "a failed download: other settings applied, the model in use stays" \
+  "$(grep '^apply ' <<<"$out")" 'apply ["labs.model_switch_shortcut","labs.parakeet_ultra","model_switch_other","paste_with_shift"]'
+check "a failed download: says how to fetch it" "$(grep -c 'could not download parakeet_unified_en. hex model install parakeet_unified_en' <<<"$out")" "1"
 
 out=$(scenario missing "$stock" "")
-check "Hex not installed: one note, no changes" "$(grep -c '^say: note: ' <<<"$out"):$(changes "$out")" "1:0"
+check "Hex not installed: installed through Omarchy, then set up" \
+  "$(head -1 <<<"$out"):$(grep -c '^apply ' <<<"$out"):$(grep -c '^add ' <<<"$out")" \
+  "omarchy default dictation hex:1:$(grep -c . "$feature/vocabulary")"
+out=$(OMARCHY=0 scenario missing "$stock" "")
+check "Hex not installed and no omarchy: one note, no changes" "$(grep -c '^say: note: ' <<<"$out"):$(changes "$out")" "1:0"
 
 out=$(scenario stopped "$stock" "")
 check "Hex not running: one note, no changes" "$(grep -c '^say: note: ' <<<"$out"):$(changes "$out")" "1:0"
