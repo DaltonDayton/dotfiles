@@ -34,10 +34,14 @@ touch "$STATE/links" "$STATE/packages"           # the loops below read these ev
 # the log file always agree. A run that changes nothing never calls either,
 # which is what makes a no-op run silent.
 
-HEADER_DONE=0
+# A file, not a variable: setup and off scripts call `say` from a subshell,
+# where a variable set on the first call would be forgotten by the next script.
+HEADER_DONE=$STATE/.header.$$
+rm -f "$STATE"/.header.*
+trap 'rm -f "$HEADER_DONE"' EXIT
 say() { # print and log a change; the log gets a header once per run
-  if (( ! HEADER_DONE )); then
-    HEADER_DONE=1
+  if [[ ! -e $HEADER_DONE ]]; then
+    : > "$HEADER_DONE"
     printf '\n== %s  profile=%s\n' "$(date '+%F %T')" "$PROFILE" >> "$LOG"
   fi
   echo "$*"

@@ -56,6 +56,15 @@ echo '# none' > "$T/repo/profiles/t"
 check "the backup comes back when the renamed feature is dropped" "$(install | tail -1); $(cat "$T/home/.o")" \
   "unlinked  T/home/.o (restored T/home/.o.bak.EPOCH); was here"
 
+mkdir -p "$T/repo/features/p" "$T/repo/features/q"
+echo 'say "p: changed"' > "$T/repo/features/p/setup"; echo 'say "q: changed"' > "$T/repo/features/q/setup"
+printf 'p\nq\n' > "$T/repo/profiles/t"
+log=$T/state/dotfiles/install.log; before=$(grep -c '^== ' "$log")
+install > /dev/null
+check "one run writes one log header, however many setups report" "$(( $(grep -c '^== ' "$log") - before ))" "1"
+check "the run leaves no marker behind" "$(find "$T/state/dotfiles" -name '.header.*' | wc -l)" "0"
+echo '# none' > "$T/repo/profiles/t"; install > /dev/null
+
 printf 'say "s: one"\nfalse\nsay "s: two"\n' > "$T/repo/features/s/setup"
 echo s > "$T/repo/profiles/t"
 check "a failing setup command stops the install" "$(install; echo "rc=${PIPESTATUS[0]}")" \
