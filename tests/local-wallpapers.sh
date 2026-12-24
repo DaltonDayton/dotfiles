@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Behavior of features/local-wallpapers/files/.local/bin/omarchy-bg-local against a
-# throwaway HOME. omarchy-menu-images and omarchy-theme-bg-set are stubbed on PATH and
-# record their arguments, so no picker opens and nothing is set for real.
+# throwaway HOME. omarchy-menu-images, omarchy-theme-bg-set and omarchy-notification-send
+# are stubbed on PATH and record their arguments, so no picker opens, nothing is set
+# for real and no notification reaches the desktop.
 set -uo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 script=$src/features/local-wallpapers/files/.local/bin/omarchy-bg-local
@@ -20,6 +21,7 @@ export PATH=$tmp/bin:$PATH STUB_LOG=$tmp/stub.log
 mkdir -p "$tmp/bin" "$XDG_CONFIG_HOME/omarchy/backgrounds/.local" "$XDG_STATE_HOME/omarchy/current" "$tmp/theme/backgrounds/extra"
 printf '#!/bin/bash\necho "menu-images $*" >> "$STUB_LOG"\necho "$STUB_PICK"\n' > "$tmp/bin/omarchy-menu-images"
 printf '#!/bin/bash\necho "bg-set $*" >> "$STUB_LOG"\n' > "$tmp/bin/omarchy-theme-bg-set"
+printf '#!/bin/bash\necho "notify $*" >> "$STUB_LOG"\n' > "$tmp/bin/omarchy-notification-send"
 chmod +x "$tmp/bin"/*
 local=$XDG_CONFIG_HOME/omarchy/backgrounds/.local
 for f in a b c d; do echo "$f" > "$local/$f.jpg"; done
@@ -83,6 +85,7 @@ log=$(<"$STUB_LOG")
 check "nothing for theme: says so, exit 0"   is "$rc" 0
 check "nothing for theme: no picker"         hasnt "menu-images" log
 check "nothing for theme: message"           has "No local backgrounds" out
+check "nothing for theme: notification"      has "notify No local backgrounds for plain" log
 out=$("$script" --print 2>&1)
 check "nothing for theme: print is empty"    is "$out" ""
 
