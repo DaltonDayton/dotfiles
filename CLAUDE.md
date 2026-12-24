@@ -51,3 +51,20 @@ differs from stock and I know why".
   or service changed, an attention item resolved), update both in the same
   change. The tracked file names roles ("the NAS"), not addresses or hardware.
 - The `quill` branch is the archived pre-Omarchy setup. Don't port its patterns.
+
+## Rules and what enforces them
+
+Corrected on something? Fix it and add its row. A row enforced by "nothing"
+that gets corrected again gets a check in the same change. Drop a row once the
+mistake can't happen.
+
+| Rule | Enforced by |
+|---|---|
+| No addresses, coordinates or hardcoded home paths in tracked files | `tests/lint.sh` |
+| Feature shape: `about`, no host checks, no raw package managers, stock copies declared in `upstream`, profiled features documented | `tests/lint.sh` |
+| A feature's test changes with its `setup` | pre-commit runs `tests/run` |
+| Cheatsheet keys exist as maps | `tests/nvim-cheatsheet.sh` |
+| No mise Python (it shadows the system `python3`) | `tests/dev-envs.sh` |
+| A failing `setup` or `off` command stops the install | `run_script` in `install.sh` |
+| State docs current, maps have a `desc`, window titles and other personal data stay out of commits | nothing: this file |
+| Wait for a go, no unasked changes or reverts, report only what was observed, simplest approach first | nothing: `~/.agents/AGENTS.md` |
