@@ -1,9 +1,0 @@
-# Undoes setup: uninstalls the pstack plugin and drops its marketplace.
-if command -v claude >/dev/null; then
-  if claude plugin list 2>/dev/null | grep -qF 'pstack@pstack-claude'; then
-    run claude plugin uninstall pstack@pstack-claude
-  fi
-  if claude plugin marketplace list 2>/dev/null | grep -qF 'pstack-claude'; then
-    run claude plugin marketplace remove pstack-claude
-  fi
-fi

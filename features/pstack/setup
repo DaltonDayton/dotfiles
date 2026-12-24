@@ -1,4 +1,41 @@
-# One part per harness (Claude Code, Antigravity, OpenCode). Each installs the
-# pstack plugin through that harness's own commands and skips a harness that
-# is not installed. The model sheets are linked files.
-for part in "$FEATURE"/setup.d/*; do eval "$(<"$part")"; done
+# pstack on each harness that is installed, through that harness's own plugin
+# commands. The model sheets are linked files.
+
+# Claude Code loads ~/.claude/rules/ by itself, so the sheet needs no wiring and
+# ~/.claude/CLAUDE.md stays Omarchy's link to ~/.agents/AGENTS.md.
+if command -v claude >/dev/null; then
+  if ! claude plugin list 2>/dev/null | grep -qF 'pstack@pstack-claude'; then
+    if ! claude plugin marketplace list 2>/dev/null | grep -qF 'pstack-claude'; then
+      run claude plugin marketplace add michael-denyer/pstack-claude
+    fi
+    run claude plugin install pstack@pstack-claude
+  fi
+fi
+
+# open-pstack stages a copy of the plugin without its agents (agy bills plugin
+# agents at the custom-agent rate) and hands it to `agy plugin install`. The
+# plugin's SessionStart hook reads the linked ~/.gemini/config/pstack-models.md.
+if command -v agy >/dev/null; then
+  if ! agy plugin list 2>/dev/null | grep -q '^- pstack '; then
+    if command -v npx >/dev/null; then
+      run npx -y open-pstack --only agy --yes
+    else
+      say "note: npx is missing, so pstack was not installed for agy. Install node, then rerun"
+    fi
+  fi
+fi
+
+# OpenCode reads the sheet through `instructions` in opencode.json, a file it
+# also writes itself. omarchy.md is an entry an earlier version of this
+# feature added; those rules now live in ~/.agents/AGENTS.md.
+if command -v opencode >/dev/null; then
+  plugin='github:michael-denyer/pstack-claude#main'
+  cfg=${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json
+  if ! opencode plugin list 2>/dev/null | grep -qF -- "$plugin"; then
+    run opencode plugin add "$plugin"
+  fi
+  json_edit "$cfg" "opencode: wired pstack instructions in $cfg" \
+    --argjson want '["~/.config/opencode/pstack-models.md"]' --argjson stale '["~/.config/opencode/omarchy.md"]' '
+    if . == {} then {"$schema": "https://opencode.ai/config.json"} else . end
+    | .instructions = (((.instructions // []) - $stale) | . + ($want - .))'
+fi

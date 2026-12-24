@@ -1,6 +1,0 @@
-# Undoes setup: uninstalls the pstack plugin from Antigravity.
-if command -v agy >/dev/null; then
-  if agy plugin list 2>/dev/null | grep -q '^- pstack '; then
-    run agy plugin uninstall pstack
-  fi
-fi

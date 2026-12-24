@@ -1,1 +1,30 @@
-for part in "$FEATURE"/off.d/*; do eval "$(<"$part")"; done
+# Undoes setup on each harness that is installed.
+if command -v claude >/dev/null; then
+  if claude plugin list 2>/dev/null | grep -qF 'pstack@pstack-claude'; then
+    run claude plugin uninstall pstack@pstack-claude
+  fi
+  if claude plugin marketplace list 2>/dev/null | grep -qF 'pstack-claude'; then
+    run claude plugin marketplace remove pstack-claude
+  fi
+fi
+
+if command -v agy >/dev/null; then
+  if agy plugin list 2>/dev/null | grep -q '^- pstack '; then
+    run agy plugin uninstall pstack
+  fi
+fi
+
+if command -v opencode >/dev/null; then
+  plugin='github:michael-denyer/pstack-claude#main'
+  cfg=${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json
+  if [[ -f $cfg ]]; then
+    json_edit "$cfg" "opencode: removed pstack instructions from $cfg" \
+      --argjson drop '["~/.config/opencode/pstack-models.md","~/.config/opencode/omarchy.md"]' '
+      if has("instructions") then
+        .instructions -= $drop | if .instructions == [] then del(.instructions) else . end
+      else . end'
+  fi
+  if opencode plugin list 2>/dev/null | grep -qF -- "$plugin"; then
+    run opencode plugin remove "$plugin"
+  fi
+fi
