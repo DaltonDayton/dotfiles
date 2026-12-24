@@ -6,7 +6,8 @@ can hold. For *what* to put in a config (Hyprland, bar, themes, hooks,
 `omarchy` commands), use the `omarchy` skill.
 
 The pre-commit hook runs `tests/run`: `tests/lint.sh` holds the repo's
-mechanical rules, the other files test one feature each.
+mechanical rules (its messages name the fix), `tests/install.sh` runs the
+installer end to end, and the other files test one feature each.
 
 ## Why it's shaped this way
 
@@ -35,8 +36,10 @@ differs from stock and I know why".
   symlink with a detached copy. After a Hyprland edit, run
   `hyprctl reload && hyprctl configerrors`.
 - `setup` and `off` guard every action, so a rerun does nothing and prints
-  nothing. Give a new one a `tests/<feature>.sh` that runs it against stubs,
-  rerun included.
+  nothing, and `off` puts back what `setup` found. Give a new one a
+  `tests/<feature>.sh` that runs the whole script through `feature_script`
+  (`lib/test.sh`) against stubs, rerun included. To change a JSON file another
+  program owns, use `json_edit` (`lib/helpers.sh`).
 - `features/nvim/.../lazy-lock.json` is tracked and lazy rewrites it on every
   install or update: commit it with any nvim change, and on its own as
   `chore: bump nvim plugins` after a plain `:Lazy update`.
@@ -52,19 +55,13 @@ differs from stock and I know why".
   change. The tracked file names roles ("the NAS"), not addresses or hardware.
 - The `quill` branch is the archived pre-Omarchy setup. Don't port its patterns.
 
-## Rules and what enforces them
+## Rules nothing enforces
 
-Corrected on something? Fix it and add its row. A row enforced by "nothing"
-that gets corrected again gets a check in the same change. Drop a row once the
-mistake can't happen.
+Corrected on something? Fix it, and turn it into a check in `tests/` if one can
+catch it. If none can, add it here. A rule here that gets corrected again gets
+a check in the same change.
 
-| Rule | Enforced by |
-|---|---|
-| No addresses, coordinates or hardcoded home paths in tracked files | `tests/lint.sh` |
-| Feature shape: `about`, no host checks, no raw package managers, stock copies declared in `upstream`, profiled features documented | `tests/lint.sh` |
-| A feature's test changes with its `setup` | pre-commit runs `tests/run` |
-| Cheatsheet keys exist as maps | `tests/nvim-cheatsheet.sh` |
-| No mise Python (it shadows the system `python3`) | `tests/dev-envs.sh` |
-| A failing `setup` or `off` command stops the install | `run_script` in `install.sh` |
-| State docs current, maps have a `desc`, window titles and other personal data stay out of commits | nothing: this file |
-| Wait for a go, no unasked changes or reverts, report only what was observed, simplest approach first, check an off-topic message is in the right chat | nothing: `~/.agents/AGENTS.md` |
+- State docs stay current (see above), and every Neovim map has a `desc`.
+- Window titles and other personal data stay out of commits. The lint only
+  knows addresses, coordinates and home paths.
+- How to work with the user is in `~/.agents/AGENTS.md`.

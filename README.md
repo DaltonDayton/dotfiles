@@ -18,8 +18,8 @@ Rerunning changes nothing unless the list or a feature changed. Every change is
 also logged to `~/.local/state/dotfiles/install.log`.
 
 It also points this clone's git hooks at `.githooks/`, so every commit first runs
-`tests/run`: `tests/lint.sh` (rules every feature follows) and one test file per
-feature.
+`tests/run`: `tests/lint.sh` (rules every feature follows), `tests/install.sh` (the
+installer end to end in a throwaway home) and one test file per feature.
 
 Dropping a feature from the list undoes it on the next run:
 - runs its `off` (removes added lines, resets bar settings, stops what it started)
@@ -40,7 +40,7 @@ It leaves empty directories and `.drift` files behind.
 | `files/…` | mirrors `~`, and each file is symlinked there. Any real file in the way is moved to `.bak.<epoch>` |
 | `linkdirs` | paths under `files/` to link as one directory (e.g. nvim, which lazy.nvim writes into) |
 | `packages`, `aur` | installed with `omarchy pkg add` / `omarchy pkg aur add` |
-| `setup`, `off` | bash sourced by install.sh with helpers (`run`, `ensure_line`, `bar_set`, `menu_set`, …); must be safe to rerun |
+| `setup`, `off` | bash sourced by install.sh with the helpers in `lib/helpers.sh` (`run`, `ensure_line`, `bar_set`, `menu_set`, `json_edit`, …); must be safe to rerun |
 | `upstream` | snapshots of Omarchy files: `<path under files/>` TAB `<path under /usr/share/omarchy/>`, one per line, for `omarchy-diff` |
 
 Omarchy's `bindings.lua`, `input.lua`, `looknfeel.lua`, `autostart.lua`,
@@ -98,7 +98,7 @@ the repo does not own, with the version it was last reviewed against.
   applies the settings and vocabulary and names the models it could not select). Download those,
   `hex model install parakeet_unified_en` and `hex model install cohere_transcribe_2`, and rerun it.
 - **herdr's Claude hook:** `herdr integration install claude` adds the `SessionStart` hook and its
-  script to `~/.claude/settings.json`. The rest of that file's keys the `agent-rules` feature merges in.
+  script to `~/.claude/settings.json`. The `claude-settings` feature sets the rest of that file's keys.
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.
 - **Bar plugins** (third-party, run unsandboxed, so review before installing):
   `omarchy plugin add https://github.com/rmacy/omarchy-system-monitor.git` (CPU/temp chip; pick
