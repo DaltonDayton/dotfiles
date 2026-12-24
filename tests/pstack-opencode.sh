@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Behavior of features/opencode-pstack/{setup,off} against a stubbed opencode
+# Behavior of features/pstack/{setup,off}.d/opencode against a stubbed opencode
 # and isolated XDG_CONFIG_HOME: adds plugin and instructions once, stays silent
 # when already in sync, preserves unrelated config, and cleanly undoes on off.
 set -uo pipefail
-feature=$(cd "$(dirname "$0")/.." && pwd)/features/opencode-pstack
+feature=$(cd "$(dirname "$0")/.." && pwd)/features/pstack
 fail=0
 check() { # <name> <got> <want>
   if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; printf '  got:  %s\n  want: %s\n' "$2" "$3"; fail=1; fi
@@ -45,7 +45,7 @@ scenario() { # <setup|off> <has_opencode:1|0> <plugins_list> <initial_json|MISSI
 
     FEATURE=$feature
     CHANGED=0
-    script="$feature/$1"
+    script="$feature/$1.d/opencode"
     if [[ ! -f $script ]]; then echo "MISSING_SCRIPT"; exit 1; fi
     eval "$(<"$script")"
     if [[ -f $cfg ]]; then

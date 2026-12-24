@@ -1,0 +1,8 @@
+{
+  "permissions": { "deny": ["AskUserQuestion"] },
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "outputStyle": "Concise",
+  "editorMode": "vim",
+  "theme": "auto",
+  "timeFormat": "24-hour"
+}

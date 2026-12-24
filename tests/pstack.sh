@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behavior of features/{claude,agy}-pstack/{setup,off} against stubbed claude,
+# Behavior of features/pstack/{setup,off}.d/{claude,agy} against stubbed claude,
 # agy and npx: installs once, stays silent when already installed or when the
 # harness is missing, and cleanly undoes on off.
 set -uo pipefail
@@ -47,27 +47,27 @@ scenario() { # <feature> <setup|off> <has_harness:1|0> <installed:1|0> [has_npx:
       for cmd in grep rm; do ln -sf "$(command -v "$cmd")" "$T/emptybin/$cmd"; done
       PATH="$T/emptybin"
     fi
-    FEATURE=$repo/features/$1
+    FEATURE=$repo/features/pstack
     CHANGED=0
-    eval "$(<"$FEATURE/$2")"
+    eval "$(<"$FEATURE/$2.d/$1")"
   ) 2>&1
 }
 
-check "claude: fresh setup adds marketplace then plugin" "$(scenario claude-pstack setup 1 0)" \
+check "claude: fresh setup adds marketplace then plugin" "$(scenario claude setup 1 0)" \
   $'run: claude plugin marketplace add michael-denyer/pstack-claude\nrun: claude plugin install pstack@pstack-claude'
-check "claude: rerun setup is silent" "$(scenario claude-pstack setup 1 1)" ""
-check "claude: setup skips when claude is missing" "$(scenario claude-pstack setup 0 0)" ""
-check "claude: off removes plugin then marketplace" "$(scenario claude-pstack off 1 1)" \
+check "claude: rerun setup is silent" "$(scenario claude setup 1 1)" ""
+check "claude: setup skips when claude is missing" "$(scenario claude setup 0 0)" ""
+check "claude: off removes plugin then marketplace" "$(scenario claude off 1 1)" \
   $'run: claude plugin uninstall pstack@pstack-claude\nrun: claude plugin marketplace remove pstack-claude'
-check "claude: rerun off is silent" "$(scenario claude-pstack off 1 0)" ""
+check "claude: rerun off is silent" "$(scenario claude off 1 0)" ""
 
-check "agy: fresh setup installs through open-pstack" "$(scenario agy-pstack setup 1 0)" \
+check "agy: fresh setup installs through open-pstack" "$(scenario agy setup 1 0)" \
   "run: npx -y open-pstack --only agy --yes"
-check "agy: rerun setup is silent" "$(scenario agy-pstack setup 1 1)" ""
-check "agy: setup skips when agy is missing" "$(scenario agy-pstack setup 0 0)" ""
-check "agy: setup explains a missing npx" "$(scenario agy-pstack setup 1 0 0)" \
+check "agy: rerun setup is silent" "$(scenario agy setup 1 1)" ""
+check "agy: setup skips when agy is missing" "$(scenario agy setup 0 0)" ""
+check "agy: setup explains a missing npx" "$(scenario agy setup 1 0 0)" \
   "say: note: npx is missing, so pstack was not installed for agy. Install node, then rerun"
-check "agy: off uninstalls the plugin" "$(scenario agy-pstack off 1 1)" "run: agy plugin uninstall pstack"
-check "agy: rerun off is silent" "$(scenario agy-pstack off 1 0)" ""
+check "agy: off uninstalls the plugin" "$(scenario agy off 1 1)" "run: agy plugin uninstall pstack"
+check "agy: rerun off is silent" "$(scenario agy off 1 0)" ""
 
 exit "$fail"

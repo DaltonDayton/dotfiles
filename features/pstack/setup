@@ -1,0 +1,4 @@
+# One part per harness (Claude Code, Antigravity, OpenCode). Each installs the
+# pstack plugin through that harness's own commands and skips a harness that
+# is not installed. The model sheets are linked files.
+for part in "$FEATURE"/setup.d/*; do eval "$(<"$part")"; done

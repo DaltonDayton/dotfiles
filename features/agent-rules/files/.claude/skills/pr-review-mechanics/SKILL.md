@@ -1,9 +1,9 @@
-# Code review mechanics
+---
+name: pr-review-mechanics
+description: "How to draft and post a GitHub pull request review: dedup against existing comments, one review through the reviews API, line anchoring, suggestion blocks, comment wording, and the status event. Use before drafting or posting any PR review or review comment."
+---
 
-Rules for drafting and posting PR reviews.
-
-Never post a review, comment or any other external content automatically: draft,
-show it, wait for explicit sign-off, then post exactly what was approved.
+# PR review mechanics
 
 ## Drafting
 

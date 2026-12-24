@@ -1,0 +1,13 @@
+# Registers the chrome-devtools MCP server for Claude Code (user scope) on the
+# same Chromium class the linked playwright cli config uses, which the
+# special-workspaces feature parks on special:playwright. ~/.claude.json is
+# Claude Code's own file, so it is read to compare and changed through claude.
+if command -v claude >/dev/null; then
+  want=$(jq -c -S -n --arg dir "$HOME/.cache/agent-browser" '{type: "stdio", command: "npx", env: {},
+    args: ["-y", "chrome-devtools-mcp@latest", "--executablePath", "/usr/bin/chromium", "--userDataDir", $dir, "--chromeArg=--class=agent-browser"]}')
+  have=$(jq -c -S '.mcpServers["chrome-devtools"] // null' "$HOME/.claude.json" 2>/dev/null || echo null)
+  if [[ $have != "$want" ]]; then
+    [[ $have == null ]] || run claude mcp remove --scope user chrome-devtools
+    run claude mcp add-json --scope user chrome-devtools "$want"
+  fi
+fi
