@@ -149,6 +149,11 @@ PROFILE_FILE=$REPO/profiles/$PROFILE
 [[ -f $PROFILE_FILE ]] || die "no profile '$PROFILE' in profiles/"
 [[ $(cat "$STATE/profile" 2>/dev/null) == "$PROFILE" ]] || { echo "$PROFILE" > "$STATE/profile"; say "profile set to $PROFILE"; }
 
+# Commits in this clone run tests/run first (.githooks/pre-commit).
+if [[ -d $REPO/.git && $(git -C "$REPO" config --local core.hooksPath) != .githooks ]]; then
+  run git -C "$REPO" config --local core.hooksPath .githooks
+fi
+
 # The profile file is one feature name per line; comments and blank lines are ignored.
 listed() { { grep -v '^[[:space:]]*#' "$PROFILE_FILE" || true; } | awk NF | sort -u; }
 

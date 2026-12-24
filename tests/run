@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Every check in tests/, failures only. .githooks/pre-commit runs this.
+cd "$(dirname "$0")" || exit 1
+fail=0
+for t in *.sh; do
+  out=$(bash "$t" 2>&1) || { fail=1; echo "== tests/$t"; grep -v '^ok ' <<<"$out"; }
+done
+exit "$fail"

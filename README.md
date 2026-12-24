@@ -17,6 +17,10 @@ feature it installs missing packages, links its files, and runs its setup.
 Rerunning changes nothing unless the list or a feature changed. Every change is
 also logged to `~/.local/state/dotfiles/install.log`.
 
+It also points this clone's git hooks at `.githooks/`, so every commit first runs
+`tests/run`: `tests/lint.sh` (rules every feature follows) and one test file per
+feature.
+
 Dropping a feature from the list undoes it on the next run:
 - runs its `off` (removes added lines, resets bar settings, stops what it started)
 - removes its links, restoring the Omarchy file each one replaced
