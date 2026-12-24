@@ -44,9 +44,20 @@ for f in $(cat profiles/* | grep -v '^[[:space:]]*#' | awk NF | sort -u); do
     bad "$f: in a profile but not in docs/customizations.md. Add its line there (and in docs/current-state.html)"
 done
 
-while IFS= read -r hit; do
-  bad "$hit: an IP address in a tracked doc. Name the role instead (\"the NAS\")"
-done < <(grep -HnE '\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b' README.md CLAUDE.md docs/customizations.md | cut -d: -f1,2)
+# The repo is public. What names this network, this place or this user's home
+# belongs in an untracked per-machine file that a tracked one reads.
+mapfile -t tracked < <(git ls-files | grep -vE '^upstream/|lazy-lock\.json$|^tests/lint\.sh$')
+private() { # <regex> <message> [skip-paths regex]
+  local hit
+  while IFS= read -r hit; do bad "$hit: $2"; done < <(printf '%s\n' "${tracked[@]}" | grep -vE "${3:-^$}" |
+    xargs -d '\n' grep -HnIiE -- "$1" 2>/dev/null | cut -d: -f1,2)
+}
+private '\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))(\.[0-9]{1,3}){2,3}\b' \
+  'a LAN or Tailscale address. Read it from an untracked file (as ssh-pve does with ~/.ssh/pve.local) and name the role in docs ("the NAS")'
+private '\b(lat|lon)[a-z]*\b[^a-z0-9]*-?[0-9]{1,3}\.[0-9]{2,}' \
+  'coordinates. Read them from an untracked file (as nightlight-sunset does with ~/.config/nightlight/location); tests use Greenwich' '^tests/|/test_[^/]*$'
+private '/home/[a-z][a-z0-9_-]*/' \
+  'a hardcoded home directory, which breaks on another machine or user. Use $HOME or ~' '\.(md|desktop)$'
 
 (( fail )) || echo "ok   lint"
 exit "$fail"
