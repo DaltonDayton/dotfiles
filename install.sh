@@ -46,81 +46,7 @@ say() { # print and log a change; the log gets a header once per run
 run() { say "run: $*"; "$@"; }                   # announce a command, then execute it
 die() { echo "error: $*" >&2; exit 1; }
 
-# Feature `setup` and `off` scripts are sourced into this process (see
-# run_script), so they can call these. Each one checks before acting and only
-# reports when it actually changed something, which keeps reruns silent.
-
-ensure_line() { # <file> <line>
-  grep -qxF -- "$2" "$1" 2>/dev/null && return 0
-  printf '\n%s\n' "$2" >> "$1"
-  say "added to $1: $2"
-}
-remove_line() { # <file> <line>
-  grep -qxF -- "$2" "$1" 2>/dev/null || return 0
-  local tmp; tmp=$(mktemp)
-  grep -vxF -- "$2" "$1" > "$tmp" || true          # `|| true`: grep exits 1 when nothing is left
-  cat "$tmp" > "$1" && rm "$tmp"                    # cat, not mv: keeps the file's inode, mode and any symlink
-  say "removed from $1: $2"
-}
-ensure_block() { # <file> <header> <line>: e.g. a git [include] section
-  grep -qxF -- "$3" "$1" 2>/dev/null && return 0
-  printf '\n%s\n%s\n' "$2" "$3" >> "$1"
-  say "added to $1: $2 $3"
-}
-remove_block() { # <file> <header> <line>: drops the line and the header just above it
-  grep -qxF -- "$3" "$1" 2>/dev/null || return 0
-  local tmp; tmp=$(mktemp)
-  # Buffer the whole file, then print it back skipping a header+line pair.
-  awk -v h="$2" -v l="$3" '
-    { lines[NR] = $0 }
-    END {
-      for (i = 1; i <= NR; i++) {
-        if (lines[i] == h && lines[i + 1] == l) { i++; continue }
-        print lines[i]
-      }
-    }' "$1" > "$tmp"
-  cat "$tmp" > "$1" && rm "$tmp"
-  say "removed from $1: $2 $3"
-}
-
-# Bar settings go through `omarchy bar set`, but that command rewrites
-# shell.json unconditionally, so read the current value first and only call
-# it on a real difference. Values are compared as compact JSON, so `true` and
-# `"true"` differ and spacing does not.
-SHELL_JSON=$HOME/.config/omarchy/shell.json
-bar_value() { # <id> <key>: current value as compact JSON, or null
-  jq -c --arg id "$1" --arg key "$2" \
-    'first(.bar.layout[]?[]? | objects | select(.id == $id) | .[$key]) // null' "$SHELL_JSON"
-}
-bar_set() { # <id> <key> <value> [--json]: only when it differs
-  local want
-  if [[ ${4:-} == --json ]]; then want=$(jq -c . <<<"$3"); else want=$(jq -cn --arg v "$3" '$v'); fi
-  [[ $(bar_value "$1" "$2") == "$want" ]] && return 0
-  say "run: omarchy bar set $*"; omarchy bar set "$@" >/dev/null
-}
-
-# Menu rows live in one user file that the shell merges over Omarchy's menu,
-# field by field, so a row here can add an entry or override part of a stock
-# one. Several features share the file, so it is edited per id instead of
-# linked. jq writes it back as plain JSON, which is still valid JSONC.
-MENU_JSON=$HOME/.config/omarchy/extensions/omarchy-menu.jsonc
-menu_set() { # <id> <json>: only when it differs
-  local want tmp; want=$(jq -c . <<<"$2")
-  [[ ! -L $MENU_JSON && $(jq -c --arg id "$1" '.[$id] // null' "$MENU_JSON" 2>/dev/null) == "$want" ]] && return 0
-  [[ -L $MENU_JSON ]] && rm -- "$MENU_JSON"       # a link from before the file was shared
-  [[ -f $MENU_JSON ]] || { mkdir -p "$(dirname "$MENU_JSON")"; echo '{}' > "$MENU_JSON"; }
-  tmp=$(mktemp)
-  jq --arg id "$1" --argjson v "$want" '.[$id] = $v' "$MENU_JSON" > "$tmp" || die "$MENU_JSON is not plain JSON"
-  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
-  say "menu: set $1"
-}
-menu_drop() { # <id>
-  [[ -f $MENU_JSON && ! -L $MENU_JSON ]] && jq -e --arg id "$1" 'has($id)' "$MENU_JSON" >/dev/null 2>&1 || return 0
-  local tmp; tmp=$(mktemp)
-  jq --arg id "$1" 'del(.[$id])' "$MENU_JSON" > "$tmp"
-  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
-  say "menu: dropped $1"
-}
+source "$REPO/lib/helpers.sh"   # what setup and off scripts call, and run_script
 
 # Precedence for the profile: --profile flag, then the remembered choice, then
 # an interactive picker. The choice is written to state so later runs need
@@ -199,8 +125,9 @@ targets() { # <feature>: "src<TAB>dst" for everything it links
 # Two features linking the same path (e.g. both night lights) can't both be on.
 # Build "feature<TAB>dst" for every enabled feature, sort by dst, and report
 # any dst that appears twice in a row.
-dupes=$(for f in "${WANT[@]}"; do targets "$f" | cut -f2 | sed "s|^|$f\t|"; done | sort -t$'\t' -k2 | awk -F'\t' '
-  $2 == prev { print "  " pf " and " $1 " both link " $2 } { prev = $2; pf = $1 }')
+WANT_LINKS=$(for f in "${WANT[@]}"; do targets "$f" | cut -f2 | sed "s|^|$f\t|"; done)
+dupes=$(sort -t$'\t' -k2 <<<"$WANT_LINKS" | awk -F'\t' '
+  $2 != "" && $2 == prev { print "  " pf " and " $1 " both link " $2 } { prev = $2; pf = $1 }')
 [[ -z $dupes ]] || die "conflicting features:"$'\n'"$dupes"
 
 was_linked() { cut -f2 "$STATE/links" | grep -qxF -- "$1"; }   # did a previous run own this path?
@@ -237,6 +164,9 @@ unlink_and_restore() { # stdin: "feature<TAB>dst" lines
     [[ -L $dst && $(readlink -- "$dst") == "$REPO/features/$f/"* ]] || continue
     rm -- "$dst"
     [[ $dst == "$HOME/.config/hypr/"* ]] && HYPR_CHANGED=1
+    # A path an enabled feature links this run (a feature was renamed or its
+    # files moved) keeps its backup for that feature's own `off`.
+    if cut -f2 <<<"$WANT_LINKS" | grep -qxF -- "$dst"; then say "unlinked  $dst"; continue; fi
     bak=$(compgen -G "$dst.bak.*" | sort | tail -1 || true)
     if [[ -n $bak ]]; then mv -- "$bak" "$dst"; say "unlinked  $dst (restored $bak)"; else say "unlinked  $dst"; fi
   done
@@ -280,24 +210,6 @@ drop_packages() { # <feature>: remove the packages install.sh installed for it
     pacman -Q "$p" &>/dev/null && printf '%s\t%s\n' "$f" "$p" >> "$STATE/packages"
   done
   return 0
-}
-
-# Runs a feature's `setup` or `off` in a subshell with the helpers above
-# available, $FEATURE pointing at the feature directory, and $CHANGED set to 1
-# when the feature's links were just created or changed (so setup can do
-# first-time work only).
-run_script() { # <feature> <setup|off> <changed>
-  local s=$REPO/features/$1/$2
-  [[ -f $s ]] || return 0
-  # Not `( … ) || die`: bash ignores set -e inside anything on the left of ||,
-  # so a failing command in the script would go unnoticed.
-  local rc
-  set +e
-  # The trailing `:` keeps a final `[[ … ]] && cmd` from counting as a failure.
-  ( set -e; FEATURE=$REPO/features/$1 CHANGED=$3; eval "$(<"$s")"$'\n:' )
-  rc=$?
-  set -e
-  (( rc == 0 )) || die "$1/$2 failed (exit $rc)"
 }
 
 HYPR_CHANGED=0   # set whenever a file Hyprland reads is linked, unlinked or edited

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# install.sh end to end in a throwaway HOME and repo, with two features that
-# only link files: first run, rerun, a link replaced by a real file, and each
-# feature dropped again. Epochs in backup names are masked.
+# install.sh end to end in a throwaway HOME and repo: linking, a rerun, a link
+# replaced by a real file, features dropped and renamed, and a setup that
+# fails. Epochs in backup names are masked.
 set -uo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/repo/features/x/files/.cfg" "$T/repo/features/y/files" "$T/repo/profiles" "$T/home"
-cp "$repo/install.sh" "$T/repo/"
+cp -r "$repo/install.sh" "$repo/lib" "$T/repo/"
 echo a > "$T/repo/features/x/files/.cfg/a"; echo b > "$T/repo/features/x/files/.b"; echo y > "$T/repo/features/y/files/.y"
 echo mine > "$T/home/.b"   # a real file in the way of x's link
 fail=0
@@ -43,5 +43,26 @@ check "dropping a feature restores the file its link replaced" "$(install)" \
 unlinked  T/home/.b (restored T/home/.b.bak.EPOCH)
 unlinked  T/home/.cfg/a'
 check "the restored file has its content back" "$(cat "$T/home/.b")" "mine"
+
+mkdir -p "$T/repo/features/old/files" "$T/repo/features/s"
+echo o > "$T/repo/features/old/files/.o"; echo "was here" > "$T/home/.o"
+echo old > "$T/repo/profiles/t"; install > /dev/null
+mv "$T/repo/features/old" "$T/repo/features/new"; echo new > "$T/repo/profiles/t"
+check "a renamed feature relinks without restoring the backup into its way" "$(install)" \
+'-- off: old
+unlinked  T/home/.o
+linked    T/home/.o'
+echo '# none' > "$T/repo/profiles/t"
+check "the backup comes back when the renamed feature is dropped" "$(install | tail -1); $(cat "$T/home/.o")" \
+  "unlinked  T/home/.o (restored T/home/.o.bak.EPOCH); was here"
+
+printf 'say "s: one"\nfalse\nsay "s: two"\n' > "$T/repo/features/s/setup"
+echo s > "$T/repo/profiles/t"
+check "a failing setup command stops the install" "$(install; echo "rc=${PIPESTATUS[0]}")" \
+'s: one
+error: s/setup failed (exit 1)
+rc=1'
+printf '[[ a == b ]] && say never\n' > "$T/repo/features/s/setup"
+check "a setup ending on a false test is not a failure" "$(install; echo "rc=${PIPESTATUS[0]}")" "rc=0"
 
 exit "$fail"
