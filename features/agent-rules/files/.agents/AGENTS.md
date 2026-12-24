@@ -9,3 +9,4 @@
 
 # Working with the user
 - Wait for a go before anything the user has to be ready for: a test that plays audio, pastes or types, blanks a screen, or needs hands off the keyboard and mouse. Say what will happen and what they need to do, then act only after they answer. A warning in the same message as the action is not notice. Past miss: a dictation paste test fired while the user was in the middle of something else.
+- A question is not a go-ahead. Asked "what would happen if" or "why", answer and change nothing. Never revert, reset or undo earlier work on your own judgment: say what you would undo and why, then wait. Past miss: a monitor change was reverted before the user had looked at the result.
