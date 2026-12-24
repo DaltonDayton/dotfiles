@@ -1,0 +1,17 @@
+# Puts each key back to what it held before setup, or removes it when it was
+# not there. A key changed since setup is left alone.
+settings=$HOME/.claude/settings.json
+before=$STATE/claude-settings.before.json
+if [[ -f $settings ]]; then
+  [[ -f $before ]] || echo '{"keys": {}, "deny": []}' > "$before"
+  json_edit "$settings" "claude: put back the settings from before in $settings" \
+    --slurpfile want "$FEATURE/settings.json" --slurpfile before "$before" '
+    reduce ($want[0] | del(.permissions) | to_entries[]) as $e (.;
+      if .[$e.key] != $e.value then .
+      elif $before[0].keys | has($e.key) then .[$e.key] = $before[0].keys[$e.key]
+      else del(.[$e.key]) end)
+    | if .permissions.deny then .permissions.deny -= ($want[0].permissions.deny - $before[0].deny) else . end
+    | if .permissions.deny == [] then del(.permissions.deny) else . end
+    | if .permissions == {} then del(.permissions) else . end'
+fi
+rm -f "$before"

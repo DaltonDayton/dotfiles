@@ -1,0 +1,22 @@
+# Claude Code rewrites ~/.claude/settings.json itself (model changes, plugin
+# installs), so the file is not linked: the keys in settings.json here are set
+# in it, and everything else it holds is left alone. What those keys held
+# before the first run is kept in $STATE for off to put back.
+settings=$HOME/.claude/settings.json
+before=$STATE/claude-settings.before.json
+if command -v claude >/dev/null; then
+  if [[ ! -f $before ]]; then
+    cur=
+    [[ -f $settings ]] && cur=$(<"$settings")
+    [[ -n ${cur//[[:space:]]/} ]] || cur='{}'
+    jq --slurpfile want "$FEATURE/settings.json" '
+      ($want[0] | del(.permissions) | keys) as $mine
+      | {keys: with_entries(select(.key | IN($mine[]))),
+         deny: [(.permissions.deny // [])[] | select(IN($want[0].permissions.deny[]))]}' <<<"$cur" > "$before"
+  fi
+  json_edit "$settings" "claude: set $(jq -r 'keys | join(", ")' "$FEATURE/settings.json") in $settings" \
+    --slurpfile want "$FEATURE/settings.json" '
+    (.permissions.deny // []) as $deny
+    | . + ($want[0] | del(.permissions))
+    | .permissions.deny = $deny + ($want[0].permissions.deny - $deny)'
+fi

@@ -1,27 +1,14 @@
-# Omarchy links ~/.agents/AGENTS.md into each harness it finds. Ask it again
-# when a harness that is present lacks the link.
+# Omarchy links ~/.agents/AGENTS.md into the place each harness reads its
+# global instructions from. Ask it again for an installed harness that lacks
+# the link. Naming the harness links it even before its first launch.
 if command -v omarchy >/dev/null; then
-  need=0
-  for t in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/config/AGENTS.md" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"; do
-    [[ -d $(dirname "$t") && ! $t -ef $HOME/.agents/AGENTS.md ]] && need=1
-  done
-  if (( need )); then run omarchy agent instructions; fi
-fi
-
-# Claude Code rewrites ~/.claude/settings.json itself (model changes, plugin
-# installs), so the file is not linked: the keys in claude-settings.json are
-# merged into it, and everything else in it is left alone.
-settings=$HOME/.claude/settings.json
-if command -v claude >/dev/null; then
-  cur='{}'
-  [[ -f $settings ]] && cur=$(jq -c -S . "$settings")
-  next=$(jq -c -S --slurpfile want "$FEATURE/claude-settings.json" '
-    (.permissions.deny // []) as $deny
-    | . * $want[0]
-    | .permissions.deny = $deny + ($want[0].permissions.deny - $deny)' <<<"$cur")
-  if [[ $cur != "$next" ]]; then
-    mkdir -p "${settings%/*}"
-    jq . <<<"$next" > "$settings.new" && cat "$settings.new" > "$settings" && rm "$settings.new"
-    say "claude: merged $(jq -r 'keys | join(", ")' "$FEATURE/claude-settings.json") into $settings"
-  fi
+  need=()
+  while read -r harness link; do
+    if command -v "$harness" >/dev/null && [[ ! $link -ef $HOME/.agents/AGENTS.md ]]; then need+=("$harness"); fi
+  done <<LINKS
+claude $HOME/.claude/CLAUDE.md
+agy $HOME/.gemini/config/AGENTS.md
+opencode ${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md
+LINKS
+  if (( ${#need[@]} )); then run omarchy agent instructions "${need[@]}"; fi
 fi
