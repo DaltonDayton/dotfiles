@@ -1,4 +1,5 @@
-# Undoes setup on each harness that is installed.
+# Removes pstack from each harness that is installed. The harnesses themselves
+# stay: Remove > AI in Omarchy's menu uninstalls one.
 if command -v claude >/dev/null; then
   if claude plugin list 2>/dev/null | grep -qF 'pstack@pstack-claude'; then
     run claude plugin uninstall pstack@pstack-claude

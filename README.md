@@ -94,9 +94,9 @@ the repo does not own, with the version it was last reviewed against.
 - **Location and pve address:** `~/.config/nightlight/location` with one line `<lat> <lon>` for
   `nightlight-sunset`, and `~/.ssh/pve.local` with `HostName <pve's Tailscale address>` for `ssh-pve`.
   Both stay out of the repo.
-- **Dictation:** Setup > Defaults > Dictation > Hex, then `./install.sh` (the `dictation` feature
-  applies the settings and vocabulary and names the models it could not select). Download those,
-  `hex model install parakeet_unified_en` and `hex model install cohere_transcribe_2`, and rerun it.
+- **Signing in:** `./install.sh` installs Antigravity, OpenCode and Hex where they are missing
+  (it asks for the sudo password) and downloads Hex's two speech models, about 3 GB. Signing in to
+  each agent stays by hand, and so does installing Claude Code (Install > AI in Omarchy's menu).
 - **herdr's Claude hook:** `herdr integration install claude` adds the `SessionStart` hook and its
   script to `~/.claude/settings.json`. The `claude-settings` feature sets the rest of that file's keys.
 - **yt-transcript model:** a one-time download; the script's "model not found" message has the command.

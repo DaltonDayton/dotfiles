@@ -1,5 +1,8 @@
-# pstack on each harness that is installed, through that harness's own plugin
-# commands. The model sheets are linked files.
+# pstack on Claude Code, Antigravity and OpenCode, through each harness's own
+# plugin commands. The model sheets are linked files. Antigravity and OpenCode
+# are installed first when missing, with the command Omarchy's Install > AI
+# menu runs (it also sets up the launcher, herdr and the shared rules). Claude
+# Code is not: Omarchy runs it per account, not from a package.
 
 # Claude Code loads ~/.claude/rules/ by itself, so the sheet needs no wiring and
 # ~/.claude/CLAUDE.md stays Omarchy's link to ~/.agents/AGENTS.md.
@@ -15,6 +18,9 @@ fi
 # open-pstack stages a copy of the plugin without its agents (agy bills plugin
 # agents at the custom-agent rate) and hands it to `agy plugin install`. The
 # plugin's SessionStart hook reads the linked ~/.gemini/config/pstack-models.md.
+if ! command -v agy >/dev/null && command -v omarchy-install-ai-cli >/dev/null; then
+  run omarchy-install-ai-cli agy
+fi
 if command -v agy >/dev/null; then
   if ! agy plugin list 2>/dev/null | grep -q '^- pstack '; then
     if command -v npx >/dev/null; then
@@ -28,6 +34,9 @@ fi
 # OpenCode reads the sheet through `instructions` in opencode.json, a file it
 # also writes itself. omarchy.md is an entry an earlier version of this
 # feature added; those rules now live in ~/.agents/AGENTS.md.
+if ! command -v opencode >/dev/null && command -v omarchy-install-ai-cli >/dev/null; then
+  run omarchy-install-ai-cli opencode
+fi
 if command -v opencode >/dev/null; then
   plugin='github:michael-denyer/pstack-claude#main'
   cfg=${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json

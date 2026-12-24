@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Behavior of features/pstack/{setup,off} against stubbed claude, agy, npx and
-# opencode: each harness gets the plugin once, a rerun is silent, a harness
-# that is not installed is skipped, opencode.json keeps what else it holds,
-# and off undoes it.
+# opencode: a missing Antigravity or OpenCode is installed through Omarchy,
+# each harness gets the plugin once, a rerun is silent, opencode.json keeps
+# what else it holds, and off removes pstack but not the harness.
 set -uo pipefail
 source "$(dirname "$0")/../lib/test.sh"
 
 PLUGIN='github:michael-denyer/pstack-claude#main'
+synced_early='{"instructions":["~/.config/opencode/pstack-models.md"]}'
 
 # Prints every `run:` and `say:` line, then opencode.json as `JSON:<compact>`
-# in the file's own key order. <harnesses> lists the commands that exist;
-# <installed> says whether each already has the plugin.
+# in the file's own key order. <harnesses> lists the commands that exist
+# (`installer` is Omarchy's omarchy-install-ai-cli, which makes a missing
+# harness exist); <installed> says whether each already has the plugin.
 scenario() { # <setup|off> <harnesses> <installed:1|0> [opencode.json|MISSING]
   (
     T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -55,7 +57,13 @@ scenario() { # <setup|off> <harnesses> <installed:1|0> [opencode.json|MISSING]
         *) echo "unexpected: opencode $*" ;;
       esac
     }
-    for h in claude agy npx opencode; do [[ " $2 " == *" $h "* ]] || unset -f "$h"; done
+    declare -A stub
+    omarchy-install-ai-cli() { eval "${stub[$1]}"; }
+    for h in claude agy npx opencode; do
+      stub[$h]=$(declare -f "$h")
+      [[ " $2 " == *" $h "* ]] || unset -f "$h"
+    done
+    [[ " $2 " == *" installer "* ]] || unset -f omarchy-install-ai-cli
     feature_script pstack "$1"
     if [[ -f $cfg ]]; then echo "JSON:$(jq -c . "$cfg")"; else echo "JSON:MISSING"; fi
   ) 2>&1
@@ -78,8 +86,12 @@ check "agy: setup explains a missing npx" "$(quiet "$(scenario setup agy 0)")" \
 check "agy: off uninstalls the plugin" "$(quiet "$(scenario off agy 1)")" "run: agy plugin uninstall pstack"
 check "agy: rerun off is silent" "$(quiet "$(scenario off agy 0)")" ""
 
-check "no harness installed: setup does nothing" "$(scenario setup "" 0)" "JSON:MISSING"
-check "no harness installed: off does nothing" "$(scenario off "" 1)" "JSON:MISSING"
+check "nothing installed and no Omarchy installer: setup does nothing" "$(scenario setup "" 0)" "JSON:MISSING"
+check "nothing installed: off does nothing" "$(scenario off "installer" 1)" "JSON:MISSING"
+check "missing Antigravity and OpenCode are installed, then given pstack; Claude Code is not installed" \
+  "$(quiet "$(scenario setup "installer npx" 0)" | grep '^run:' | cut -d' ' -f2-3 | tr '\n' ' ')" \
+  "omarchy-install-ai-cli agy npx -y omarchy-install-ai-cli opencode opencode plugin "
+check "installed harnesses are not installed again" "$(quiet "$(scenario setup "installer claude agy npx opencode" 1 "$synced_early")" | grep -c omarchy-install)" "0"
 check "every harness: one setup covers all three" "$(quiet "$(scenario setup "claude agy npx opencode" 0)" | cut -d' ' -f1-2 | tr '\n' ' ')" \
   "run: claude run: claude run: npx run: opencode say: opencode: "
 
