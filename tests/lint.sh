@@ -8,6 +8,7 @@ omarchy=${OMARCHY_PATH:-/usr/share/omarchy}
 cd "$repo" || exit 1
 fail=0
 bad() { echo "FAIL $*"; fail=1; }
+code_lines() { grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|--)' | cut -d: -f1,2; }   # grep -Hn hits, minus whole-line comments
 
 for d in features/*/; do
   f=$(basename "$d")
@@ -17,8 +18,8 @@ for d in features/*/; do
   # A feature is the same on every machine; what differs goes in a profile.
   while IFS= read -r hit; do
     bad "$hit: host check inside a feature. Split it into a feature each profile can pick"
-  done < <(find "$d" \( -name setup -o -name off -o -path '*/setup.d/*' -o -path '*/off.d/*' -o -name hypr.lua \) -type f \
-    -exec grep -HnE 'hostname|HOSTNAME|uname +-n' {} + | cut -d: -f1,2)
+  done < <(find "$d" \( -name setup -o -name off -o -name hypr.lua \) -type f \
+    -exec grep -HnE 'hostname|HOSTNAME|uname +-n' {} + | code_lines)
 
   # A copy of a stock config file replaces Omarchy's, so it has to be tracked
   # as a snapshot, and has to differ from stock to be worth shipping.
@@ -35,29 +36,31 @@ done
 
 while IFS= read -r hit; do
   bad "$hit: raw package manager. Use omarchy pkg add / omarchy pkg aur add / omarchy pkg drop, or the feature's packages/aur file"
-done < <({ find features \( -name setup -o -name off -o -path '*/setup.d/*' -o -path '*/off.d/*' -o -path '*/files/.local/bin/*' \) -type f -print; echo install.sh; } |
-  xargs -d '\n' grep -HnE '\b(pacman +-[SRU]|yay|paru)\b' | cut -d: -f1,2)
+done < <({ find features \( -name setup -o -name off -o -path '*/files/.local/bin/*' \) -type f -print; echo install.sh; echo lib/helpers.sh; } |
+  xargs -d '\n' grep -HnE '\bpacman +(-[^ ]+ +)*-[A-Z]*[SRU]|\b(yay|paru)\b' | code_lines)
 
 for f in $(cat profiles/* | grep -v '^[[:space:]]*#' | awk NF | sort -u); do
   [[ -d features/$f ]] || { bad "profiles list '$f', but features/$f doesn't exist"; continue; }
-  grep -qwF -- "$f" docs/customizations.md ||
-    bad "$f: in a profile but not in docs/customizations.md. Add its line there (and in docs/current-state.html)"
+  grep -qF -- "**$f**" docs/customizations.md ||
+    bad "$f: in a profile but has no **$f** entry in docs/customizations.md. Add it there (and in docs/current-state.html)"
 done
 
 # The repo is public. What names this network, this place or this user's home
-# belongs in an untracked per-machine file that a tracked one reads.
-mapfile -t tracked < <(git ls-files | grep -vE '^upstream/|lazy-lock\.json$|^tests/lint\.sh$')
-private() { # <regex> <message> [skip-paths regex]
-  local hit
-  while IFS= read -r hit; do bad "$hit: $2"; done < <(printf '%s\n' "${tracked[@]}" | grep -vE "${3:-^$}" |
-    xargs -d '\n' grep -HnIiE -- "$1" 2>/dev/null | cut -d: -f1,2)
+# belongs in an untracked per-machine file that a tracked one reads. These read
+# the index, not the working tree, so they judge what a commit would publish.
+private() { # <perl regex> <message> [pathspec to skip...]
+  local re=$1 msg=$2 hits rc hit; shift 2
+  hits=$(git grep --cached -nIiP -e "$re" -- . ':!upstream' ':!*lazy-lock.json' ':!tests/lint.sh' "$@"); rc=$?
+  (( rc <= 1 )) || { bad "lint could not search the index (git grep exit $rc)"; return; }
+  while IFS= read -r hit; do [[ -z $hit ]] || bad "$(cut -d: -f1,2 <<<"$hit"): $msg"; done <<<"$hits"
 }
-private '\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))(\.[0-9]{1,3}){2,3}\b' \
+octet='[0-9]{1,3}'
+private "(?<![0-9.])(10\\.$octet|192\\.168|172\\.(1[6-9]|2[0-9]|3[01])|100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\\.$octet\\.$octet(?![0-9]|\\.[0-9])|fd7a:115c:a1e0:" \
   'a LAN or Tailscale address. Read it from an untracked file (as ssh-pve does with ~/.ssh/pve.local) and name the role in docs ("the NAS")'
-private '\b(lat|lon)[a-z]*\b[^a-z0-9]*-?[0-9]{1,3}\.[0-9]{2,}' \
-  'coordinates. Read them from an untracked file (as nightlight-sunset does with ~/.config/nightlight/location); tests use Greenwich' '^tests/|/test_[^/]*$'
-private '/home/[a-z][a-z0-9_-]*/' \
-  'a hardcoded home directory, which breaks on another machine or user. Use $HOME or ~' '\.(md|desktop)$'
+private '\b(lat|latitude|lon|lng|longitude)\b[^a-z0-9\n]*-?[0-9]{1,3}\.[0-9]{2,}|(?<![0-9.])-?[0-9]{1,3}\.[0-9]{4,}[, ]+-?[0-9]{1,3}\.[0-9]{4,}(?![0-9])' \
+  'coordinates. Read them from an untracked file (as nightlight-sunset does with ~/.config/nightlight/location); tests use Greenwich' ':!tests' ':!*/test_*'
+private '/home/[a-z][a-z0-9_-]*\b' \
+  'a hardcoded home directory, which breaks on another machine or user. Use $HOME or ~ (runbooks in .md and .desktop entries are exempt)' ':!*.md' ':!*.desktop'
 
 (( fail )) || echo "ok   lint"
 exit "$fail"
