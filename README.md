@@ -47,9 +47,9 @@ Omarchy's `bindings.lua`, `input.lua`, `looknfeel.lua`, `autostart.lua`,
 `.bashrc`, git config, and `shell.json` stay Omarchy's. Features add to them
 through a hypr feature file, a `source`/`[include]` line, or `omarchy bar set`.
 
-If Omarchy rewrites a linked file in place (its monitor scaling does this to
-`monitors.lua`), the next install keeps the rewritten copy as `.drift.<epoch>`
-and prints the `diff` command so you can pull the change in.
+If something rewrites a linked file in place (`sed -i` does), the next install
+keeps the rewritten copy as `.drift.<epoch>` and prints the `diff` command so you
+can pull the change in.
 
 ## Keeping up with Omarchy
 

@@ -22,7 +22,7 @@
 #   links      "feature<TAB>path" for every symlink we own (so we only ever remove our own)
 #   packages   "feature<TAB>package" for packages *we* installed (never ones that were already there)
 #   install.log  every change, with a timestamp header per run
-set -euo pipefail   # stop on any error, on unset variables, and on failures inside pipes
+set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")" && pwd)             # absolute path of this repo, wherever it was cloned
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
@@ -30,7 +30,6 @@ LOG=$STATE/install.log
 mkdir -p "$STATE"
 touch "$STATE/links" "$STATE/packages"           # the loops below read these even on a first run
 
-# ------------------------------------------------------------------ output
 # Everything that changes something goes through `say` or `run`, so stdout and
 # the log file always agree. A run that changes nothing never calls either,
 # which is what makes a no-op run silent.
@@ -47,13 +46,12 @@ say() { # print and log a change; the log gets a header once per run
 run() { say "run: $*"; "$@"; }                   # announce a command, then execute it
 die() { echo "error: $*" >&2; exit 1; }
 
-# ------------------------------------------------------ helpers for setup/off
 # Feature `setup` and `off` scripts are sourced into this process (see
 # run_script), so they can call these. Each one checks before acting and only
 # reports when it actually changed something, which keeps reruns silent.
 
 ensure_line() { # <file> <line>
-  grep -qxF -- "$2" "$1" 2>/dev/null && return 0   # -x whole line, -F literal: no regex surprises
+  grep -qxF -- "$2" "$1" 2>/dev/null && return 0
   printf '\n%s\n' "$2" >> "$1"
   say "added to $1: $2"
 }
@@ -87,8 +85,8 @@ remove_block() { # <file> <header> <line>: drops the line and the header just ab
 
 # Bar settings go through `omarchy bar set`, but that command rewrites
 # shell.json unconditionally, so read the current value first and only call
-# it on a real difference. Values are compared as compact JSON so that
-# `true`, `"true"` and `  true` are told apart correctly.
+# it on a real difference. Values are compared as compact JSON, so `true` and
+# `"true"` differ and spacing does not.
 SHELL_JSON=$HOME/.config/omarchy/shell.json
 bar_value() { # <id> <key>: current value as compact JSON, or null
   jq -c --arg id "$1" --arg key "$2" \
@@ -124,7 +122,6 @@ menu_drop() { # <id>
   say "menu: dropped $1"
 }
 
-# --------------------------------------------------------------- arguments
 # Precedence for the profile: --profile flag, then the remembered choice, then
 # an interactive picker. The choice is written to state so later runs need
 # no arguments at all.
@@ -174,7 +171,6 @@ if (( PICK )); then
   say "profiles/$PROFILE now lists: $(listed | tr '\n' ' ')"
 fi
 
-# ---------------------------------------------------------------- features
 
 # WANT is the feature list for this run. Validate it up front so a typo in a
 # profile fails before anything has been changed.
@@ -209,17 +205,17 @@ dupes=$(for f in "${WANT[@]}"; do targets "$f" | cut -f2 | sed "s|^|$f\t|"; done
 
 was_linked() { cut -f2 "$STATE/links" | grep -qxF -- "$1"; }   # did a previous run own this path?
 
-# Returns 1 (not 0) when the link was already correct, so the caller can tell
-# "changed" from "unchanged". Anything real that is in the way is moved aside,
-# never deleted; `off` restores the newest such backup.
-link() { # <feature> <src> <dst>
-  local src=$2 dst=$3
-  [[ $(readlink -- "$dst") == "$src" ]] && return 1
+is_linked() { [[ $(readlink -- "$2") == "$1" ]]; } # <src> <dst>
+
+# Anything real that is in the way is moved aside, never deleted; `off`
+# restores the newest such backup.
+link() { # <src> <dst>
+  local src=$1 dst=$2
   mkdir -p "$(dirname "$dst")"
   if [[ -e $dst && ! -L $dst ]]; then
     local ts; ts=$(date +%s)
     if was_linked "$dst"; then
-      # Something (e.g. Omarchy's monitor scaling, which uses sed -i) replaced our link.
+      # Something rewrote the file in place (sed -i does), which replaced our link.
       mv -- "$dst" "$dst.drift.$ts"
       say "warning: $dst had been replaced by a real file; kept it as $dst.drift.$ts"
       say "         compare: diff $src $dst.drift.$ts"
@@ -235,7 +231,7 @@ link() { # <feature> <src> <dst>
 # The safety check here is the readlink: a path is only removed if it is a
 # symlink that still points into this feature's directory. A real file, or a
 # link something else made, is left alone.
-unlink_entries() { # stdin: "feature<TAB>dst" lines. Remove our links, restoring the newest backup.
+unlink_and_restore() { # stdin: "feature<TAB>dst" lines
   local f dst bak
   while IFS=$'\t' read -r f dst; do
     [[ -L $dst && $(readlink -- "$dst") == "$REPO/features/$f/"* ]] || continue
@@ -245,7 +241,7 @@ unlink_entries() { # stdin: "feature<TAB>dst" lines. Remove our links, restoring
     if [[ -n $bak ]]; then mv -- "$bak" "$dst"; say "unlinked  $dst (restored $bak)"; else say "unlinked  $dst"; fi
   done
 }
-unlink_feature() { unlink_entries < <(awk -F'\t' -v f="$1" '$1 == f' "$STATE/links"); }
+unlink_feature() { unlink_and_restore < <(awk -F'\t' -v f="$1" '$1 == f' "$STATE/links"); }
 
 needed_by() { # <package>: an enabled feature that lists it, if any
   local g
@@ -306,8 +302,8 @@ run_script() { # <feature> <setup|off> <changed>
 
 HYPR_CHANGED=0   # set whenever a file Hyprland reads is linked, unlinked or edited
 
-# 1. Hyprland loader: one line appended to Omarchy's hyprland.lua. Not
-#    require_all, because its find skips symlinks and every feature file is one.
+# 2. Hyprland loader: one line appended to Omarchy's hyprland.lua. Not
+#    require_all, because it skips symlinks and every feature file is one.
 #    The line is Lua: at Hyprland startup it lists ~/.config/hypr/features/*.lua
 #    (following symlinks) and requires each, so adding a feature never means
 #    editing hyprland.lua again. The "-- dotfiles" tag marks it as ours.
@@ -317,7 +313,7 @@ if [[ -f ~/.config/hypr/hyprland.lua ]] && ! grep -qxF -- "$LOADER" ~/.config/hy
   HYPR_CHANGED=1
 fi
 
-# 2. Features dropped from the profile.
+# 3. Features dropped from the profile.
 #    Compare last run's `applied` list with WANT; anything missing gets its
 #    `off` script, its links removed, and its packages dropped, in that order,
 #    because `off` may still need the linked files in place.
@@ -332,7 +328,7 @@ for f in "${APPLIED[@]}"; do
   drop_packages "$f"
 done
 
-# 3. Features in the profile.
+# 4. Features in the profile.
 #    Per feature: install missing packages (recording which ones we added),
 #    create or fix its links (noting whether anything changed), then run its
 #    setup. NEW_LINKS collects every link this run owns and replaces the old
@@ -354,7 +350,8 @@ for f in "${WANT[@]}"; do
   changed=0
   while IFS=$'\t' read -r src dst; do
     printf '%s\t%s\n' "$f" "$dst" >> "$NEW_LINKS"
-    if link "$f" "$src" "$dst"; then
+    if ! is_linked "$src" "$dst"; then
+      link "$src" "$dst"
       changed=1
       [[ $dst == "$HOME/.config/hypr/"* ]] && HYPR_CHANGED=1
     fi
@@ -364,15 +361,13 @@ for f in "${WANT[@]}"; do
 done
 
 # Links a still-enabled feature no longer ships (e.g. a deleted hypr.lua).
-# comm -23 prints lines only in the old state file, i.e. links we owned last
-# run that no feature produced this run.
-unlink_entries < <(sort "$STATE/links" | comm -23 - <(sort "$NEW_LINKS"))
+unlink_and_restore < <(sort "$STATE/links" | comm -23 - <(sort "$NEW_LINKS"))
 
 # Remember this run for the next one.
 printf '%s\n' "${WANT[@]}" | awk NF > "$STATE/applied"
 mv "$NEW_LINKS" "$STATE/links"
 
-# 4. Validate Hyprland once if anything it reads changed.
+# 5. Validate Hyprland once if anything it reads changed.
 #    Only inside a running Hyprland session (the instance signature is set);
 #    over SSH or in a TTY there is nothing to reload.
 if (( HYPR_CHANGED )) && command -v hyprctl >/dev/null && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
