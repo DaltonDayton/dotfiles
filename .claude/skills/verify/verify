@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Drives install.sh, omarchy-diff and omarchy-review in a throwaway machine: a
+# stock-Omarchy home, a copy of this working tree, and a PATH that holds only
+# plain tools plus a fake Omarchy (bin/fake) that records every call.
+#   verify new [--profile NAME]         make a run, print its directory (RUN)
+#   verify doctor RUN                   is this run worth driving? read-only
+#   verify byhand RUN                   do the README's "By hand" files in the sandbox
+#   verify install RUN [install args]   ./install.sh in the sandbox, transcript kept
+#   verify sh RUN LABEL -- CMD...       any command in the sandbox, transcript kept
+#   verify snapshot RUN LABEL           links, state files and fake-Omarchy calls so far
+#   verify clean RUN                    remove the sandbox, keep RUN/evidence
+set -euo pipefail
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+real_repo=$(cd "$here/../../.." && pwd)
+real_state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+omarchy=${OMARCHY_PATH:-/usr/share/omarchy}
+shipped=(install.sh omarchy-diff omarchy-review lib features profiles upstream)
+plain=(bash sh env jq grep sed awk cat rm mv cp ln mkdir mktemp dirname basename readlink cmp install
+  sort cut tr head tail date touch find comm wc stat chmod diff tee seq sleep xargs ls git true false perl uniq)
+fakes=(omarchy omarchy-version omarchy-font-current pacman sudo systemctl hyprctl gum mise pgrep pkill
+  curl unzip umu-run nightlight-auto notify-send)
+
+die() { echo "verify: $*" >&2; exit 1; }
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+
+cmd=${1:-}; shift || usage
+if [[ $cmd != new ]]; then
+  RUN=${1:-}; shift || usage
+  [[ -d $RUN/evidence ]] || die "$RUN is not a run directory (verify new prints one)"
+  RUN=$(cd "$RUN" && pwd); SB=$RUN/sandbox; EV=$RUN/evidence
+fi
+
+# What the real machine's install state looks like, to show the sandbox never wrote to it.
+real_stamp() { cd "$real_state" 2>/dev/null && cksum applied links packages install.log 2>/dev/null || true; }
+
+in_sandbox() { # <cmd...>: run with nothing of the real machine reachable by name
+  ( cd "$SB/repo" && env -i HOME="$SB/home" XDG_STATE_HOME="$SB/state" PATH="$SB/bin" TERM=dumb "$@" )
+}
+
+record() { # <label> <cmd...>: transcript with the command, its output and exit code
+  local label=$1 n rc out; shift
+  [[ -d $SB ]] || die "the sandbox is gone (verify clean ran); start a new run"
+  # An unquoted ~ or $HOME after -- was expanded by the caller's shell and names the real home.
+  local a
+  for a in "$@"; do
+    [[ ${a//"$RUN"/} != *"$HOME"* ]] || die "'$a' names the real home. Quote it for the sandbox: verify sh RUN LABEL -- bash -c '... ~/path ...'"
+  done
+  n=$(find "$EV" -maxdepth 1 -name '[0-9][0-9]-*' | wc -l)
+  out=$EV/$(printf '%02d' $((n + 1)))-$label.txt
+  { printf '$'; printf ' %q' "$@"; echo; } > "$out"
+  set +e; in_sandbox "$@" >> "$out" 2>&1; rc=$?; set -e
+  echo "exit: $rc" >> "$out"
+  sed "s|$RUN|RUN|g" "$out"
+  echo "(kept: $out)"
+  return "$rc"
+}
+
+case $cmd in
+  new)
+    profile=$(cat "$real_state/profile" 2>/dev/null || echo desktop)
+    [[ ${1:-} == --profile ]] && profile=${2:?--profile needs a name}
+    [[ -f $real_repo/profiles/$profile ]] || die "no profile '$profile' in profiles/"
+    root=${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-verify
+    mkdir -p "$root"
+    RUN=$(mktemp -d "$root/$(date +%Y%m%d-%H%M%S).XXXX"); SB=$RUN/sandbox
+    mkdir -p "$RUN/evidence" "$SB"/{home,state,bin,fake,repo}
+    ( cd "$real_repo" && cp -r "${shipped[@]}" "$SB/repo/" )
+    # A home as Omarchy's installer leaves it.
+    cp -rT /etc/skel "$SB/home"
+    mkdir -p "$SB/home/.config"
+    cp -r "$omarchy/config/." "$SB/home/.config/"
+    for c in "${plain[@]}"; do ln -s "$(command -v "$c")" "$SB/bin/$c"; done
+    for c in "${fakes[@]}"; do ln -s "$here/bin/fake" "$SB/bin/$c"; done
+    omarchy-version > "$SB/fake/omarchy-version"
+    echo "$profile" > "$SB/fake/profile"
+    real_stamp > "$SB/fake/real-state.cksum"
+    echo "$RUN" ;;
+
+  doctor)
+    bad=0
+    ok() { echo "ok   $*"; }
+    no() { echo "FAIL $*"; bad=1; }
+    [[ -x $SB/repo/install.sh ]] && ok "sandbox repo has install.sh" || no "no sandbox (cleaned?). verify new"
+    stale=$(cd "$real_repo" && for p in "${shipped[@]}"; do diff -rq --no-dereference "$p" "$SB/repo/$p" 2>&1; done |
+      grep -v -e '/upstream' -e 'profiles' || true)
+    [[ -z $stale ]] && ok "sandbox repo matches the working tree (profiles and upstream/ may differ: runs rewrite them)" ||
+      no "sandbox repo is stale; verify new. $(head -3 <<<"$stale")"
+    for c in "${fakes[@]}"; do
+      [[ $(in_sandbox bash -c "command -v $c") == "$SB/bin/$c" && $(readlink -f "$SB/bin/$c") == "$here/bin/fake" ]] ||
+        no "$c is not the fake inside the sandbox"
+    done
+    (( bad )) || ok "omarchy, pacman, sudo, systemctl, hyprctl and the rest resolve to bin/fake"
+    for c in claude hex agy opencode firefox; do
+      in_sandbox bash -c "command -v $c" >/dev/null 2>&1 && no "real $c is reachable from the sandbox"
+    done
+    (( bad )) || ok "no real harness or app is on the sandbox PATH"
+    leaks=$(find "$SB/home" -lname "$real_repo/*" 2>/dev/null | head -3)
+    [[ -z $leaks ]] && ok "no sandbox link points into the real repo" || no "links into the real repo: $leaks"
+    [[ $(real_stamp) == "$(cat "$SB/fake/real-state.cksum")" ]] && ok "the real ~/.local/state/dotfiles is unchanged since verify new" ||
+      no "the real install state changed since verify new (a real ./install.sh ran, or the sandbox leaked)"
+    echo "profile: $(cat "$SB/state/dotfiles/profile" 2>/dev/null || echo "none applied yet; verify install defaults to $(cat "$SB/fake/profile")")"
+    exit "$bad" ;;
+
+  byhand)
+    h=$SB/home
+    mkdir -p "$h/.config/nightlight" "$h/.ssh" "$h/Games/battlenet"
+    echo "51.48 0.00" > "$h/.config/nightlight/location"
+    echo "HostName pve.example" > "$h/.ssh/pve.local"
+    echo "by-hand files in place: nightlight location, ~/.ssh/pve.local, ~/Games/battlenet" ;;
+
+  install)
+    args=("$@")
+    # The first run names the profile, as a user does at the picker.
+    [[ -e $SB/state/dotfiles/profile || " ${args[*]} " == *" --profile"* ]] || args=(--profile "$(cat "$SB/fake/profile")" "${args[@]}")
+    record install ./install.sh "${args[@]}" ;;
+
+  sh)
+    label=${1:-}; [[ ${2:-} == -- ]] || usage; shift 2
+    record "$label" "$@" ;;
+
+  snapshot)
+    label=${1:?snapshot needs a label}
+    out=$EV/$label.snapshot
+    {
+      echo "== links into the sandbox repo (path -> target)"
+      find "$SB/home" -lname "$SB/repo/*" -printf '%p -> %l\n' | sort
+      echo "== backups and drift copies"
+      find "$SB/home" \( -name '*.bak.*' -o -name '*.drift.*' \) -prune -print | sort
+      for f in profile applied links packages; do
+        echo "== state: $f"; cat "$SB/state/dotfiles/$f" 2>/dev/null || true
+      done
+      echo "== fake Omarchy calls, in order"
+      cat "$SB/fake/calls.log" 2>/dev/null || true
+      echo "== fake machine state"
+      for f in packages units mise font terminal; do
+        [[ -e $SB/fake/$f ]] && echo "$f: $(sort "$SB/fake/$f" | xargs)"
+      done
+    } | sed "s|$RUN|RUN|g" > "$out"
+    echo "(kept: $out)"; wc -l < "$out" | sed 's/$/ lines/' ;;
+
+  clean)
+    rm -rf "$SB"
+    echo "removed the sandbox; evidence stays in $EV"
+    ls "$EV" ;;
+
+  *) usage ;;
+esac

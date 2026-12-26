@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# The fake machine behind `verify`: one script linked under the name of every
+# command that would change the real one (omarchy, pacman, sudo, systemctl, …).
+# Each call is appended to fake/calls.log. A call whose result a setup script
+# reads back (a bar setting, an installed package, an enabled unit) is kept in
+# fake/ or the sandbox home, so a rerun sees what the first run did. Everything
+# else is recorded and succeeds without doing anything.
+set -uo pipefail
+name=$(basename "$0")
+sb=$(cd "$(dirname "$0")/.." && pwd)
+fake=$sb/fake
+{ printf '%s' "$name"; (( $# )) && printf ' %q' "$@"; echo; } >> "$fake/calls.log"
+
+has() { grep -qxF -- "$2" "$fake/$1" 2>/dev/null; }
+add() { has "$1" "$2" || echo "$2" >> "$fake/$1"; }
+del() { [[ -f $fake/$1 ]] || return 0; grep -vxF -- "$2" "$fake/$1" > "$fake/$1.tmp" || true; mv "$fake/$1.tmp" "$fake/$1"; }
+
+case $name in
+  omarchy-version) cat "$fake/omarchy-version" ;;
+  omarchy-font-current) cat "$fake/font" 2>/dev/null || echo "JetBrainsMono Nerd Font" ;;
+  pacman) # only -Q <package>
+    [[ ${1:-} == -Q ]] && has packages "${2:-}" && echo "$2 1-1" ;;
+  mise)
+    case "$*" in
+      "ls --global --installed "*) has mise "${*: -1}" && echo "${*: -1}" ;;
+      "unuse --global "*) del mise "${*: -1}" ;;
+    esac ;;
+  systemctl)
+    args=" $* "
+    case $args in
+      *" is-enabled "*) has units "${*: -1}" ;;
+      *" enable "*) add units "${*: -1}" ;;
+      *" disable "*) del units "${*: -1}" ;;
+    esac ;;
+  pgrep) exit 1 ;;
+  umu-run) # features/battlenet-tsm judges createprefix by the prefix it leaves
+    [[ ${1:-} == createprefix && -n ${WINEPREFIX:-} ]] && mkdir -p "$WINEPREFIX/drive_c/windows" ;;
+  gum) # answers come from fake/gum-answer, one answer per line of output
+    [[ -s $fake/gum-answer ]] || { echo "gum: no terminal in the sandbox; write the answer to fake/gum-answer" >&2; exit 1; }
+    cat "$fake/gum-answer" ;;
+  unzip) # features/unity: "-d <dir>" last, the member to extract before it
+    dir=${*: -1}; member=${*: -3:1}
+    mkdir -p "$dir" && : > "$dir/$(basename "$member")" ;;
+  omarchy)
+    case "${1:-} ${2:-}" in
+      "pkg add") shift 2; for p in "$@"; do add packages "$p"; done ;;
+      "pkg aur") shift 3; for p in "$@"; do add packages "$p"; done ;;
+      "pkg drop") shift 2; for p in "$@"; do del packages "$p"; done ;;
+      "bar set") # <id> <key> <value> [--json], as lib/helpers.sh bar_set calls it
+        id=$3 key=$4
+        if [[ ${6:-} == --json ]]; then value=$5; else value=$(jq -cn --arg v "$5" '$v'); fi
+        cfg=$HOME/.config/omarchy/shell.json
+        jq --arg id "$id" --arg key "$key" --argjson v "$value" \
+          '.bar.layout |= map_values(map(if type == "object" and .id == $id then .[$key] = $v
+             elif . == $id then {id: $id, ($key): $v} else . end))' "$cfg" > "$cfg.tmp" && mv "$cfg.tmp" "$cfg" ;;
+      "default agent") mkdir -p "$HOME/.config/omarchy/defaults"; echo "$3" > "$HOME/.config/omarchy/defaults/agent" ;;
+      "default terminal")
+        if [[ -n ${3:-} ]]; then echo "$3" > "$fake/terminal"; else cat "$fake/terminal" 2>/dev/null || echo foot; fi ;;
+      "toggle screensaver-off")
+        t=$HOME/.local/state/omarchy/toggles/screensaver-off
+        if [[ $3 == on ]]; then mkdir -p "${t%/*}"; : > "$t"; else rm -f "$t"; fi ;;
+      "toggle nightlight") [[ ${3:-} == --status ]] && echo '{"enabled": false}' ;;
+      "hook install") # <event> <file>
+        d=$HOME/.config/omarchy/hooks/$3.d; mkdir -p "$d"; install -m 755 "$4" "$d/$(basename "$4")" ;;
+      "font set") echo "$3" > "$fake/font" ;;
+      "install dev-env") add mise "$3" ;;
+      "remove dev-env") del mise "$3" ;;
+    esac ;;
+esac
