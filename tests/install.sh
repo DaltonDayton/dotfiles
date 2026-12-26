@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # install.sh end to end in a throwaway HOME and repo: linking, a rerun, a link
-# replaced by a real file, features dropped and renamed, and a setup that
-# fails. Epochs in backup names are masked.
+# replaced by a real file, features dropped and renamed, a setup that fails
+# (and its feature dropped afterwards), and someone else's symlink in the way.
+# Epochs in backup names are masked.
 set -uo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -50,7 +51,6 @@ echo old > "$T/repo/profiles/t"; install > /dev/null
 mv "$T/repo/features/old" "$T/repo/features/new"; echo new > "$T/repo/profiles/t"
 check "a renamed feature relinks without restoring the backup into its way" "$(install)" \
 '-- off: old
-unlinked  T/home/.o
 linked    T/home/.o'
 echo '# none' > "$T/repo/profiles/t"
 check "the backup comes back when the renamed feature is dropped" "$(install | tail -1); $(cat "$T/home/.o")" \
@@ -73,5 +73,21 @@ error: s/setup failed (exit 1)
 rc=1'
 printf '[[ a == b ]] && say never\n' > "$T/repo/features/s/setup"
 check "a setup ending on a false test is not a failure" "$(install; echo "rc=${PIPESTATUS[0]}")" "rc=0"
+
+mkdir -p "$T/repo/features/u/files"; echo u > "$T/repo/features/u/files/.u"; echo "was here" > "$T/home/.u"
+echo false > "$T/repo/features/u/setup"; echo u > "$T/repo/profiles/t"; install > /dev/null
+echo '# none' > "$T/repo/profiles/t"
+check "a feature dropped after its setup failed is still undone" "$(install | grep -v ' s$'); $(cat "$T/home/.u")" \
+'-- off: u
+unlinked  T/home/.u (restored T/home/.u.bak.EPOCH); was here'
+
+mkdir -p "$T/repo/features/v/files"; echo v > "$T/repo/features/v/files/.v"
+echo theirs > "$T/theirs"; ln -s "$T/theirs" "$T/home/.v"
+echo v > "$T/repo/profiles/t"
+check "a symlink someone else made is moved aside, not replaced" "$(install)" \
+'backed up T/home/.v -> T/home/.v.bak.EPOCH
+linked    T/home/.v'
+echo '# none' > "$T/repo/profiles/t"; install > /dev/null
+check "and it comes back when the feature is dropped" "$(readlink "$T/home/.v" | sed "s|$T|T|")" "T/theirs"
 
 exit "$fail"

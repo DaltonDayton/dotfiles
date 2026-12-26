@@ -18,8 +18,10 @@
 #
 # Memory between runs lives in ~/.local/state/dotfiles/:
 #   profile    the profile name chosen for this machine
-#   applied    feature names applied by the last run (so step 3 knows what to undo)
+#   applied    feature names applied so far (so step 3 knows what to undo)
 #   links      "feature<TAB>path" for every symlink we own (so we only ever remove our own)
+#              Both are added to as a run goes, so a run that fails part way still
+#              remembers what it did, and dropping that feature later undoes it.
 #   packages   "feature<TAB>package" for packages *we* installed (never ones that were already there)
 #   install.log  every change, with a timestamp header per run
 set -euo pipefail
@@ -81,6 +83,18 @@ if [[ -d $REPO/.git && $(git -C "$REPO" config --local core.hooksPath) != .githo
   run git -C "$REPO" config --local core.hooksPath .githooks
 fi
 
+# Membership tests avoid `… | grep -q`: under pipefail it fails when grep exits
+# on its match before the writer is done (the writer dies of SIGPIPE), which
+# reads as "not in the list".
+in_list() { # <item> <list...>
+  local x
+  for x in "${@:2}"; do [[ $x == "$1" ]] && return 0; done
+  return 1
+}
+lists_path() { # <path>, stdin "feature<TAB>path" lines: is the path in column 2?
+  p=$1 awk -F'\t' '$2 == ENVIRON["p"] { found = 1 } END { exit !found }'
+}
+
 # The profile file is one feature name per line; comments and blank lines are ignored.
 listed() { { grep -v '^[[:space:]]*#' "$PROFILE_FILE" || true; } | awk NF | sort -u; }
 
@@ -93,7 +107,7 @@ if (( PICK )); then
   for d in "$REPO"/features/*/; do
     n=$(basename "$d")
     items+=("$(printf '%-24s %s' "$n" "$(cat "$d/about" 2>/dev/null)")")
-    printf '%s\n' "${current[@]}" | grep -qxF "$n" && selected+=("${items[-1]}")
+    in_list "$n" "${current[@]}" && selected+=("${items[-1]}")
   done
   chosen=$(IFS=,; gum choose --no-limit --height 40 --header "Features for $PROFILE (space to toggle)" \
     --selected="${selected[*]}" "${items[@]}") || die "cancelled"
@@ -134,16 +148,17 @@ dupes=$(sort -t$'\t' -k2 <<<"$WANT_LINKS" | awk -F'\t' '
   $2 != "" && $2 == prev { print "  " pf " and " $1 " both link " $2 } { prev = $2; pf = $1 }')
 [[ -z $dupes ]] || die "conflicting features:"$'\n'"$dupes"
 
-was_linked() { cut -f2 "$STATE/links" | grep -qxF -- "$1"; }   # did a previous run own this path?
+was_linked() { lists_path "$1" < "$STATE/links"; }   # did a previous run own this path?
 
 is_linked() { [[ $(readlink -- "$2") == "$1" ]]; } # <src> <dst>
 
 # Anything real that is in the way is moved aside, never deleted; `off`
-# restores the newest such backup.
+# restores the newest such backup. That includes a working symlink someone
+# else made. A link into this repo, or a dangling one, is just replaced.
 link() { # <src> <dst>
   local src=$1 dst=$2
   mkdir -p "$(dirname "$dst")"
-  if [[ -e $dst && ! -L $dst ]]; then
+  if [[ -e $dst ]] && ! [[ -L $dst && $(readlink -- "$dst") == "$REPO/features/"* ]]; then
     local ts; ts=$(date +%s)
     if was_linked "$dst"; then
       # Something rewrote the file in place (sed -i does), which replaced our link.
@@ -166,11 +181,13 @@ unlink_and_restore() { # stdin: "feature<TAB>dst" lines
   local f dst bak
   while IFS=$'\t' read -r f dst; do
     [[ -L $dst && $(readlink -- "$dst") == "$REPO/features/$f/"* ]] || continue
+    # A path an enabled feature links this run (a feature was renamed or its
+    # files moved) is left for that feature to relink, and keeps its backup
+    # for that feature's own `off`. Left in place, not removed: if the run
+    # fails before the relink, the old link is still ours to undo next time.
+    lists_path "$dst" <<<"$WANT_LINKS" && continue
     rm -- "$dst"
     [[ $dst == "$HOME/.config/hypr/"* ]] && HYPR_CHANGED=1
-    # A path an enabled feature links this run (a feature was renamed or its
-    # files moved) keeps its backup for that feature's own `off`.
-    if cut -f2 <<<"$WANT_LINKS" | grep -qxF -- "$dst"; then say "unlinked  $dst"; continue; fi
     bak=$(compgen -G "$dst.bak.*" | sort | tail -1 || true)
     if [[ -n $bak ]]; then mv -- "$bak" "$dst"; say "unlinked  $dst (restored $bak)"; else say "unlinked  $dst"; fi
   done
@@ -216,6 +233,18 @@ drop_packages() { # <feature>: remove the packages install.sh installed for it
   return 0
 }
 
+# `applied` and `links` are kept up to date as the run goes, not only at the
+# end, so a feature a failed run got part way through can still be undone.
+mark_applied() { grep -qxF -- "$1" "$STATE/applied" 2>/dev/null || echo "$1" >> "$STATE/applied"; }
+unmark_applied() {
+  local tmp; tmp=$(mktemp)
+  grep -vxF -- "$1" "$STATE/applied" > "$tmp" || true
+  mv "$tmp" "$STATE/applied"
+}
+own_link() { # <feature> <dst>
+  grep -qxF -- "$1"$'\t'"$2" "$STATE/links" || printf '%s\t%s\n' "$1" "$2" >> "$STATE/links"
+}
+
 HYPR_CHANGED=0   # set whenever a file Hyprland reads is linked, unlinked or edited
 
 # 2. Hyprland loader: one line appended to Omarchy's hyprland.lua. Not
@@ -236,12 +265,13 @@ fi
 APPLIED=()
 [[ -r $STATE/applied ]] && mapfile -t APPLIED < "$STATE/applied"
 for f in "${APPLIED[@]}"; do
-  printf '%s\n' "${WANT[@]}" | grep -qxF "$f" && continue
+  in_list "$f" "${WANT[@]}" && continue
   say "-- off: $f"
   run_script "$f" off 1
   [[ -f $REPO/features/$f/hypr.lua ]] && HYPR_CHANGED=1
   unlink_feature "$f"
   drop_packages "$f"
+  unmark_applied "$f"
 done
 
 # 4. Features in the profile.
@@ -252,6 +282,7 @@ done
 NEW_LINKS=$(mktemp)
 for f in "${WANT[@]}"; do
   d=$REPO/features/$f
+  mark_applied "$f"
   missing=()
   for list in packages aur; do
     [[ -f $d/$list ]] || continue
@@ -268,6 +299,7 @@ for f in "${WANT[@]}"; do
     printf '%s\t%s\n' "$f" "$dst" >> "$NEW_LINKS"
     if ! is_linked "$src" "$dst"; then
       link "$src" "$dst"
+      own_link "$f" "$dst"   # after link(): it asks was_linked about earlier runs
       changed=1
       [[ $dst == "$HOME/.config/hypr/"* ]] && HYPR_CHANGED=1
     fi
