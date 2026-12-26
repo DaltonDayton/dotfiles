@@ -19,9 +19,11 @@ om=$tmp/omarchy repo=$tmp/repo cfg=$tmp/cfg marker=$tmp/state/dotfiles/omarchy-c
 export OMARCHY_PATH=$om XDG_CONFIG_HOME=$cfg XDG_STATE_HOME=$tmp/state PATH=$tmp/bin:$PATH
 export OMARCHY_REGION_FILE=$tmp/region   # absent: the global region
 mkdir -p "$tmp/bin" "$om/default/hypr/bindings/regions" "$om/default/omarchy" "$om/config/omarchy" "$om/migrations" \
-         "$repo/upstream" "$repo/features/t" "$cfg/omarchy"
+         "$repo/upstream" "$repo/features/t" "$cfg/omarchy" "$tmp/state/dotfiles"
 printf '#!/bin/bash\ncat %q\n' "$tmp/version" > "$tmp/bin/omarchy-version"; chmod +x "$tmp/bin/omarchy-version"
 echo 4.5.0-3 > "$tmp/version"
+echo laptop > "$tmp/state/dotfiles/profile"
+printf '4.4.0-1\n50\n' > "$repo/upstream/VERSION.desktop"
 cp "$src/omarchy-diff" "$src/omarchy-review" "$repo/"
 cat > "$repo/upstream/watch" <<'W'
 default/hypr/bindings/*.lua
@@ -75,7 +77,7 @@ printf 'echo "First migration"\n' > "$om/migrations/100.sh"
 printf 'echo "Second migration"\n' > "$om/migrations/200.sh"
 
 review() { (cd "$repo" && ./omarchy-review "$@" 2>&1); }
-vline() { sed -n "${1}p" "$repo/upstream/VERSION"; }
+vline() { sed -n "${1}p" "$repo/upstream/VERSION.${2:-laptop}"; }
 
 # --- 1. first run records the baselines and the version, nothing is due -----
 out=$(review); rc=$?
@@ -149,5 +151,25 @@ check "review: bar key flagged when stock moved" has 'stock changed' bgline
 check "VERSION advanced"                         is "$(vline 1):$(vline 2)" 4.6.0-1:300
 out=$(review --check); rc=$?
 check "check: quiet after review"                is "$rc" 0
+
+# --- 6. each profile has its own review marker -----------------------------
+check "laptop reviews left desktop's marker alone" is "$(vline 1 desktop):$(vline 2 desktop)" 4.4.0-1:50
+echo desktop > "$tmp/state/dotfiles/profile"
+out=$(review --check); rc=$?
+check "desktop is still due after laptop's review" is "$rc" 1
+check "and from its own version"                  has '4.4.0-1 -> 4.6.0-1' out
+out=$(review)
+check "desktop review advances its marker"        is "$(vline 1 desktop):$(vline 2 desktop)" 4.6.0-1:300
+
+# --- 7. no profile recorded -------------------------------------------------
+rm "$tmp/state/dotfiles/profile" "$marker" 2>/dev/null
+echo 4.7.0-1 > "$tmp/version"
+for cmd in "omarchy-review" "omarchy-review --check" "omarchy-diff"; do
+  out=$(cd "$repo" && ./$cmd 2>&1); rc=$?
+  check "no profile: $cmd fails"                  is "$rc" 1
+  check "no profile: $cmd says only the fix"      is "$out" "no profile recorded: run ./install.sh --profile NAME in $repo"
+done
+check "no profile: no marker file written"        is "$(cd "$repo/upstream" && echo VERSION*)" "VERSION.desktop VERSION.laptop"
+check "no profile: markers unchanged"             is "$(vline 1):$(vline 1 desktop)" 4.6.0-1:4.6.0-1
 
 exit $fail

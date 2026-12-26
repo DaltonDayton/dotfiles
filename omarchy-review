@@ -3,9 +3,10 @@
 #   ./omarchy-review           full review, then record this version as reviewed
 #   ./omarchy-review --check   say what is due and exit 1, or exit 0 quietly (post-update hook)
 #
-# upstream/VERSION  the Omarchy version last reviewed, then the newest migration seen then
-# upstream/watch    stock files no feature copies (globs under /usr/share/omarchy/), baselined
-#                   under upstream/ like the snapshots so their diff can be shown
+# upstream/VERSION.<profile>  the Omarchy version last reviewed on this machine's profile,
+#                             then the newest migration seen then
+# upstream/watch              stock files no feature copies (globs under /usr/share/omarchy/),
+#                             baselined under upstream/ like the snapshots so their diff can be shown
 #
 # A review prints, in order: the version range with its release notes and the migrations
 # that ran, omarchy-diff for the snapshots, the diff of each watched file, keys my features
@@ -15,9 +16,11 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
 omarchy=${OMARCHY_PATH:-/usr/share/omarchy}
+profile=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/profile" 2>/dev/null) && [[ -n $profile ]] ||
+  { echo "no profile recorded: run ./install.sh --profile NAME in $repo" >&2; exit 1; }
 shell_json=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json
 marker=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/omarchy-changed
-version_file=$repo/upstream/VERSION
+version_file=$repo/upstream/VERSION.$profile
 releases=https://github.com/omacom/omarchy/releases
 
 check=0

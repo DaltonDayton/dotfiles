@@ -72,7 +72,7 @@ Overrides can hide a new default or a new key. After every `omarchy update` the
 notification and every new shell repeats the reminder until the review runs:
 
 ```sh
-./omarchy-review               # review, then record this version in upstream/VERSION
+./omarchy-review               # review, then record this version for this machine's profile
 ./omarchy-review --check       # what is due, exit 1 (the hook)
 ```
 
@@ -82,8 +82,10 @@ diff of each stock file listed in `upstream/watch` (bindings, input, look and
 feel, window rules, `shell.json`, the menu); keys a feature binds that stock also
 binds; options a feature pins (`hl.config`) whose stock line changed; and every
 `shell.json` key that differs from stock, flagged when stock itself moved.
-`upstream/VERSION` is the marker (version, newest migration seen); it is tracked,
-so a machine that updates later sees the same range.
+`upstream/VERSION.<profile>` is the marker (version, newest migration seen), one
+per profile and tracked: a review on one machine leaves the others due. The
+baselines under `upstream/` are shared, so once one machine has reviewed a file's
+change, later reviews elsewhere do not show that diff again.
 
 `docs/customizations.md` lists everything that differs from stock, including what
 the repo does not own, with the version it was last reviewed against.
