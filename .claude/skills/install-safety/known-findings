@@ -1,0 +1,5 @@
+# Findings the check is expected to report: "<phase> <property> [sometimes|deep]".
+# SKILL.md, "Known findings", says what each one is. A line here turns FAIL into
+# KNOWN. `sometimes`: timing-dependent, may not show in a given run. `deep`: only
+# reached with --deep. Delete a line when the code is fixed and the check says FIXED.
+faults packages-match-profile
