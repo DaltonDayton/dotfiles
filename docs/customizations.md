@@ -102,6 +102,7 @@ omarchy 4.6.0-1.
 - **local-wallpapers**: enabled, folder and manifest empty until wallpapers are copied over by hand.
 - **Bar**: background `none`, same Elsewhen cities; system monitor shows cpu and memory only (no k10temp); no tray pins, no tailscale widget, no `omarchy.camera` widget (stock carries one since 4.6); `superwhisper.panel` in tray; dock `visibility: hidden` as on the desktop; `io.voxtype.settings` in `plugins`.
 - **Themes**: rose-pine-dark current. Installed extras: bauhaus, ghost-pastel, rose-pine-dark, rose-pine-moon, void.
+- **Wallpapers for stock nord**: 1 file in `~/.config/omarchy/backgrounds/nord/` (moonlit mountains, added 2026-12-25).
 - **Dictation**: superwhisper default, `voxtype.service` disabled, as on the desktop (2026-11-19).
 - **Hooks**: `post-update.d/setup-fingerprint.hook`, `install-voxtype.hook` (Omarchy-installed).
 - **Monitors**: `~/.config/hypr/monitors.lua` is the unedited stock file (4.6 rewrote it; its auto scale gives 2), not a snapshot.
