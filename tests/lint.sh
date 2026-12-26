@@ -39,6 +39,12 @@ while IFS= read -r hit; do
 done < <({ find features \( -name setup -o -name off -o -path '*/files/.local/bin/*' \) -type f -print; echo install.sh; echo lib/helpers.sh; } |
   xargs -d '\n' grep -HnE '\bpacman +(-[^ ]+ +)*-[A-Z]*[SRU]|\b(yay|paru)\b' | code_lines)
 
+# Feature scripts and the installer run under pipefail.
+while IFS= read -r hit; do
+  bad "$hit: a pipe into grep -q reads as no match when grep exits before the writer is done. Use '| has_line' (lib/helpers.sh), or in_list in install.sh"
+done < <({ find features \( -name setup -o -name off \) -type f -print; echo install.sh; echo lib/helpers.sh; } |
+  xargs -d '\n' grep -HnE '\|[^|]*\bgrep +-[a-zA-Z]*q' | code_lines)
+
 for f in $(cat profiles/* | grep -v '^[[:space:]]*#' | awk NF | sort -u); do
   [[ -d features/$f ]] || { bad "profiles list '$f', but features/$f doesn't exist"; continue; }
   grep -qF -- "**$f**" docs/customizations.md ||

@@ -6,6 +6,14 @@
 # before acting and only reports when it changed something, which keeps reruns
 # silent.
 
+# For `cmd | grep -q …`, which fails under pipefail when grep exits on its
+# match before cmd is done writing (cmd dies of SIGPIPE), and so reads as "no
+# match". This takes all of stdin first.
+has_line() { # <grep args...>, stdin: the text to search
+  local out; out=$(cat)
+  grep -q "$@" <<<"$out"
+}
+
 ensure_line() { # <file> <line>
   grep -qxF -- "$2" "$1" 2>/dev/null && return 0
   printf '\n%s\n' "$2" >> "$1"

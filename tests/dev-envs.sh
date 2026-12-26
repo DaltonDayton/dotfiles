@@ -16,6 +16,7 @@ scenario() { # <installed> <state>
     STATE=$(mktemp -d); trap 'rm -r "$STATE"' EXIT
     installed=" $1 "
     [[ -n $2 ]] && printf '%s\n' $2 > "$STATE/dev-envs"
+    source "$(dirname "$setup")/../../lib/helpers.sh"   # the real has_line; the rest is stubbed below
     say() { :; }
     run() { "$@"; }
     remove_line() { sed -i "/^$2\$/d" "$1"; }

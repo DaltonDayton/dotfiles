@@ -2,7 +2,7 @@
 # calling mise directly. Only what's missing gets installed, and only those
 # are recorded for off to remove.
 export PATH=$HOME/.local/share/mise/shims:$PATH
-have() { mise ls --global --installed "$1" 2>/dev/null | grep -q .; }
+have() { mise ls --global --installed "$1" 2>/dev/null | has_line .; }
 for lang in go dotnet node; do
   have "$lang" && continue
   run omarchy install dev-env "$lang"
