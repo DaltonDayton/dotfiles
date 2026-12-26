@@ -84,7 +84,8 @@ out=$(review); rc=$?
 check "first run exits 0"                 is "$rc" 0
 check "VERSION records version"           is "$(vline 1)" 4.5.0-3
 check "VERSION records newest migration"  is "$(vline 2)" 200
-check "watched baselines recorded"        test -f "$repo/upstream/default/hypr/input.lua" -a -f "$repo/upstream/config/omarchy/shell.json"
+check "watched baselines recorded"        test -f "$repo/upstream/default/hypr/input.lua" -a -f "$repo/upstream/config/omarchy/shell.json.laptop"
+cp "$repo/upstream/config/omarchy/shell.json.laptop" "$repo/upstream/config/omarchy/shell.json.desktop"
 check "glob in watch expands"             test -f "$repo/upstream/default/hypr/bindings/tiling.lua"
 check "no migrations listed on first run" hasnt "First migration" out
 out=$(review --check); rc=$?
@@ -160,6 +161,12 @@ check "desktop is still due after laptop's review" is "$rc" 1
 check "and from its own version"                  has '4.4.0-1 -> 4.6.0-1' out
 out=$(review)
 check "desktop review advances its marker"        is "$(vline 1 desktop):$(vline 2 desktop)" 4.6.0-1:300
+bgline=$(grep 'bar.background' <<<"$out")
+check "desktop still sees the shell.json diff"    has '== config/omarchy/shell.json' out
+check "and the flag on the moved key"             has 'stock changed since last review' bgline
+check "a shared diff laptop reviewed is not shown" hasnt '== default/hypr/input.lua' out
+out=$(review)
+check "desktop's shell.json baseline advanced"    hasnt '== config/omarchy/shell.json' out
 
 # --- 7. no profile recorded -------------------------------------------------
 rm "$tmp/state/dotfiles/profile" "$marker" 2>/dev/null

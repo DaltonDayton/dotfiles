@@ -6,7 +6,8 @@
 # upstream/VERSION.<profile>  the Omarchy version last reviewed on this machine's profile,
 #                             then the newest migration seen then
 # upstream/watch              stock files no feature copies (globs under /usr/share/omarchy/),
-#                             baselined under upstream/ like the snapshots so their diff can be shown
+#                             baselined under upstream/ like the snapshots so their diff can be shown.
+#                             Stock shell.json's baseline is per profile: shell.json.<profile>
 #
 # A review prints, in order: the version range with its release notes and the migrations
 # that ran, omarchy-diff for the snapshots, the diff of each watched file, keys my features
@@ -35,16 +36,23 @@ last="" last_mig=0
 [[ -r $version_file ]] && { last=$(sed -n 1p "$version_file"); last_mig=$(sed -n 2p "$version_file"); }
 newest_mig=$(ls "$omarchy/migrations" 2>/dev/null | sed 's/\.sh$//' | sort -n | tail -1)
 
+# Stock shell.json is judged against each machine's live one, so a review elsewhere must not advance it.
+baseline() { # <omarchy path of a watched file>
+  local file=$repo/upstream/$1
+  [[ $1 != config/omarchy/shell.json ]] || file+=.$profile
+  echo "$file"
+}
+
 # Watched files: expand the globs, record missing baselines, collect the diffs of changed ones.
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 changed=()
 while read -r pat; do
   [[ -n $pat && $pat != \#* ]] || continue
   for rel in $(cd "$omarchy" && compgen -G "$pat" || true); do
-    base=$repo/upstream/$rel
+    base=$(baseline "$rel")
     if [[ ! -e $base ]]; then
       mkdir -p "${base%/*}"; cp "$omarchy/$rel" "$base"
-      (( check )) || echo "baseline recorded: upstream/$rel"
+      (( check )) || echo "baseline recorded: ${base#"$repo/"}"
       continue
     fi
     cmp -s "$base" "$omarchy/$rel" && continue
@@ -132,7 +140,7 @@ fi
 #    lists of plain values (pinned tray icons, cities) compare as one value. A widget
 #    with no settings is a key too, so one that only stock (or only I) carry shows.
 stock_sj=$omarchy/config/omarchy/shell.json
-base_sj=$repo/upstream/config/omarchy/shell.json
+base_sj=$(baseline config/omarchy/shell.json)
 [[ -e $base_sj ]] || base_sj=$stock_sj
 if [[ -e $shell_json && -e $stock_sj ]]; then
   diffs=$(jq -r -n --slurpfile mine "$shell_json" --slurpfile stock "$stock_sj" --slurpfile base "$base_sj" '
@@ -169,7 +177,7 @@ if [[ -e $my_menu && -e $stock_menu ]]; then
 fi
 
 # Done: advance the watched baselines and the marker, then let omarchy-diff settle the flag.
-for rel in "${changed[@]}"; do cp "$omarchy/$rel" "$repo/upstream/$rel"; done
+for rel in "${changed[@]}"; do cp "$omarchy/$rel" "$(baseline "$rel")"; done
 printf '%s\n%s\n' "$now" "${newest_mig:-0}" > "$version_file"
 "$repo/omarchy-diff" >/dev/null
 echo "reviewed: Omarchy $now"

@@ -85,7 +85,9 @@ binds; options a feature pins (`hl.config`) whose stock line changed; and every
 `upstream/VERSION.<profile>` is the marker (version, newest migration seen), one
 per profile and tracked: a review on one machine leaves the others due. The
 baselines under `upstream/` are shared, so once one machine has reviewed a file's
-change, later reviews elsewhere do not show that diff again.
+change, later reviews elsewhere do not show that diff again. The exception is stock
+`shell.json`, baselined per profile (`shell.json.<profile>`) because each machine's
+live `shell.json` differs.
 
 `docs/customizations.md` lists everything that differs from stock, including what
 the repo does not own, with the version it was last reviewed against.
