@@ -60,21 +60,24 @@ bar_set() { # <id> <key> <value> [--json]: only when it differs
 # one. Several features share the file, so it is edited per id instead of
 # linked. jq writes it back as plain JSON, which is still valid JSONC.
 MENU_JSON=$HOME/.config/omarchy/extensions/omarchy-menu.jsonc
+# Omarchy ships the file as a template of `//` comment lines, which jq cannot
+# read. Those lines are skipped, so the first row written drops them.
+menu_read() { # [jq args...]: the file as JSON; fails when it still isn't
+  grep -v '^[[:space:]]*//' "$MENU_JSON" 2>/dev/null | jq "$@" 2>/dev/null
+}
 menu_set() { # <id> <json>: only when it differs
-  local want tmp; want=$(jq -c . <<<"$2")
-  [[ ! -L $MENU_JSON && $(jq -c --arg id "$1" '.[$id] // null' "$MENU_JSON" 2>/dev/null) == "$want" ]] && return 0
+  local want next; want=$(jq -c . <<<"$2")
+  [[ ! -L $MENU_JSON && $(menu_read -c --arg id "$1" '.[$id] // null') == "$want" ]] && return 0
   [[ -L $MENU_JSON ]] && rm -- "$MENU_JSON"       # a link from before the file was shared
   [[ -f $MENU_JSON ]] || { mkdir -p "$(dirname "$MENU_JSON")"; echo '{}' > "$MENU_JSON"; }
-  tmp=$(mktemp)
-  jq --arg id "$1" --argjson v "$want" '.[$id] = $v' "$MENU_JSON" > "$tmp" || die "$MENU_JSON is not plain JSON"
-  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
+  next=$(menu_read --arg id "$1" --argjson v "$want" '.[$id] = $v') || die "$MENU_JSON is not plain JSON"
+  printf '%s\n' "$next" > "$MENU_JSON"
   say "menu: set $1"
 }
 menu_drop() { # <id>
-  [[ -f $MENU_JSON && ! -L $MENU_JSON ]] && jq -e --arg id "$1" 'has($id)' "$MENU_JSON" >/dev/null 2>&1 || return 0
-  local tmp; tmp=$(mktemp)
-  jq --arg id "$1" 'del(.[$id])' "$MENU_JSON" > "$tmp"
-  cat "$tmp" > "$MENU_JSON" && rm "$tmp"
+  [[ -f $MENU_JSON && ! -L $MENU_JSON ]] && menu_read -e --arg id "$1" 'has($id)' >/dev/null || return 0
+  local next; next=$(menu_read --arg id "$1" 'del(.[$id])')
+  printf '%s\n' "$next" > "$MENU_JSON"
   say "menu: dropped $1"
 }
 
